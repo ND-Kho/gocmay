@@ -1,0 +1,25 @@
+# Gợi ý sản phẩm
+
+## Cách hiển thị
+
+Khách đã đăng nhập bằng tài khoản khách hàng mở **Gợi ý cho bạn** ở thanh điều hướng. Mở chi tiết sản phẩm sẽ cập nhật lịch sử. Khi quay lại tab Góc Máy sau khi chuyển sang tab khác, hệ thống tính lại nếu lịch sử 7 ngày đã thay đổi hoặc đã sang tháng mới. Mở website ở một tab mới tạo danh sách từ lịch sử hiện có. F5 giữ thứ tự danh sách của tab. Khi mở mục gợi ý, hệ thống đọc lại tên, giá, trạng thái bán và tồn kho.
+
+Mỗi danh sách có tối đa 4 mẫu còn hàng, đang bán và thuộc danh mục đang hoạt động. Hệ thống ưu tiên danh mục có nhiều mẫu khác nhau đã xem, rồi đến danh mục được xem gần hơn. Trong mỗi danh mục, hệ thống loại mẫu đã xem trong 7 ngày và xếp theo điểm phổ biến, ngày thêm mới và ID. Khi thiếu mẫu phù hợp, hiển thị đúng số mẫu tìm được. Tài khoản chưa có lịch sử thấy mục trống.
+
+Khách vãng lai có thể xem sản phẩm. Những lượt xem hợp lệ của họ vẫn góp vào điểm phổ biến toàn cửa hàng. Lịch sử cá nhân bắt đầu khi khách mở chi tiết bằng tài khoản đăng nhập. Gợi ý, giỏ hàng và đặt COD yêu cầu đăng nhập.
+
+## Cách tính điểm
+
+- Lượt xem hợp lệ cộng 1 điểm. Cùng tài khoản và cùng mẫu chỉ được cộng một lần trong 30 phút trên các thiết bị. Khách vãng lai dùng mã trình duyệt để chống đếm lặp. Nếu khách xem trước khi đăng nhập rồi mở lại cùng mẫu trong khoảng đó, hệ thống ghi lịch sử cho tài khoản và giữ một lượt xem.
+- Đặt COD cộng 1 điểm cho mỗi mẫu trong đơn. Đơn hủy trước giao và đơn giao thất bại giữ điểm. Khi có yêu cầu trả hàng hợp lệ sau giao thành công, hệ thống loại phần điểm còn lại của đơn. Nếu shop từ chối, đơn được tính lại theo tháng phát sinh. Các bước duyệt, kiểm nhận và hoàn tiền giữ nguyên kết quả đã tính.
+- Từ 0 giờ ngày 1 theo giờ Việt Nam, mỗi điểm cũ còn 25% giá trị của tháng trước. Ví dụ, 1 điểm còn 0,25 sau một lần chuyển tháng và 0,0625 sau hai lần. Điểm được tính từ tháng phát sinh nên việc chuyển tháng không cần cron.
+- Mọi sản phẩm bắt đầu ở 0 điểm khi áp dụng `008_recommendations`. Đơn tạo trước mốc này giữ nguyên dữ liệu nghiệp vụ và nằm ngoài phép tính xếp hạng.
+
+## Thử trên localhost
+
+Dùng cấu hình live trỏ tới Supabase thử nghiệm đã được duyệt cập nhật. Chạy `npm ci`, áp dụng `npm run db:migrate` trên database thử nghiệm rồi chạy `npm run dev`. Có thể giữ nguyên `.env` nếu đã trỏ tới đúng database thử nghiệm. Dùng `GET /api/ready` để xác nhận ứng dụng truy cập được migration 008.
+
+1. Dùng một tài khoản khách mới. Mở **Gợi ý cho bạn** và kiểm tra danh sách trống.
+2. Mở vài sản phẩm cùng danh mục. Kiểm tra danh sách vẫn trống, kể cả khi tải lại tab.
+3. Chuyển sang một tab khác, rồi quay lại tab Góc Máy. Kiểm tra hệ thống đề xuất các mẫu cùng danh mục đã xem. Mở lại mục gợi ý và đối chiếu giá, tồn và các mẫu đã xem.
+4. Đăng xuất và mở sản phẩm. Kiểm tra catalogue vẫn hoạt động và thanh điều hướng ẩn gợi ý, giỏ hàng.

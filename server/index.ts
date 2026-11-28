@@ -1,0 +1,15 @@
+import 'dotenv/config';
+import express from 'express';
+import {resolve} from 'node:path';
+import {readFile} from 'node:fs/promises';
+import {createRuntime,getAppMode} from './runtime.js';
+const mode=getAppMode(true);
+const indexPath=resolve('dist/index.html');
+const html=await readFile(indexPath,'utf8').catch(()=>{throw new Error('Build the frontend before starting the server.');});
+const builtMode=html.match(/<meta name="goc-may-data-mode" content="(live|preview)">/)?.[1];
+if(builtMode!==mode)throw new Error('Frontend build VITE_DATA_MODE must match APP_MODE. Rebuild with the intended mode.');
+const {app,close}=await createRuntime();
+app.use(express.static(resolve('dist')));
+app.get('/',(_req,res)=>res.sendFile(indexPath));
+const server=app.listen(Number(process.env.PORT??3000),'0.0.0.0',()=>console.log('Góc Máy server is listening.'));
+for(const signal of ['SIGTERM','SIGINT'])process.on(signal,()=>server.close(()=>{void close().finally(()=>process.exit(0));}));

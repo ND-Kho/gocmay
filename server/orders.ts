@@ -1,0 +1,113 @@
+import {Router} from 'express';
+import {createHash} from 'node:crypto';
+import {z} from 'zod';
+import {HttpError} from './http-error.js';
+import type {Sql,Profile} from './types.js';
+const line=z.object({id:z.string().uuid(),productId:z.string().uuid(),quantity:z.number().int().min(1).max(99),version:z.number().int().positive(),unitPriceVnd:z.number().int().min(0).max(1000000000)}).strict();
+const checkout=z.object({idempotencyKey:z.string().uuid(),recipientName:z.string().trim().min(1).max(100),recipientPhone:z.string().trim().regex(/^\+?[0-9]{8,15}$/),shippingAddress:z.string().trim().min(5).max(600),items:z.array(line).min(1).max(100)}).strict().refine(v=>new Set(v.items.map(i=>i.productId)).size===v.items.length&&new Set(v.items.map(i=>i.id)).size===v.items.length);
+const states=['pending','confirmed','shipping','delivered','completed','cancelled','returning','returned'] as const;
+const transition=z.object({expectedStatus:z.enum(states),status:z.enum(states),reason:z.string().trim().max(500).default('')}).strict();
+const returnNote=z.string().trim().min(1).max(500);
+const returnLines=z.array(z.object({
+  id:z.string().uuid(),
+  received:z.number().int().min(0).max(99),
+  sellable:z.number().int().min(0).max(99),
+}).strict()).min(1).max(100);
+const returnPhoto=z.string().trim().max(2048).url().refine(value=>{
+  if(!URL.canParse(value))return false;
+  const url=new URL(value);
+  return url.protocol==='https:' && !url.username && !url.password && !/\s/.test(value);
+});
+function parse<S extends z.ZodTypeAny>(s:S,v:unknown):z.output<S>{const r=s.safeParse(v);if(!r.success)throw new HttpError(400,'INVALID_INPUT','Thông tin đơn hàng không hợp lệ. Kiểm tra số điện thoại, địa chỉ và giỏ hàng.');return r.data;}
+export function ordersRouter(db:Sql,admin=false){
+ const router=Router();
+ router.use((_req,res,next)=>{res.set('Cache-Control','no-store');next();});
+ router.get('/',async(req,res)=>{
+  const {page}=parse(z.object({page:z.coerce.number().int().min(1).max(10000).default(1)}).strict(),req.query);
+  const uid=(res.locals.profile as Profile).id;
+  const r=await db.query(`SELECT id,order_number,status,total_vnd,created_at, (SELECT status FROM app.order_cancellation_requests c WHERE c.order_id=app.orders.id) AS cancellation_status, payment_status, (SELECT status FROM app.order_return_requests r WHERE r.order_id=app.orders.id) AS return_status FROM app.orders ${admin?'':'WHERE user_id=$1'} ORDER BY created_at DESC,id LIMIT 20 OFFSET $${admin?1:2}`,admin?[(page-1)*20]:[uid,(page-1)*20]);
+  res.json({items:r.rows,page});
+ });
+ router.param('id',(_req,_res,next,id)=>{parse(z.string().uuid(),id);next();});
+ router.get('/:id',async(req,res)=>{
+  const r=await db.query<Record<string,unknown>>(`SELECT o.id,order_number,o.status,payment_method,recipient_name,recipient_phone,shipping_address,
+    subtotal_vnd,shipping_fee_vnd,total_vnd,created_at,delivered_at,auto_complete_at,payment_status,
+    COALESCE(o.status IN ('delivered','completed') AND o.payment_status='paid'
+      AND clock_timestamp()<o.delivered_at+interval '168 hours' AND rr.order_id IS NULL,false) AS can_request_return,
+    CASE WHEN rr.order_id IS NOT NULL THEN jsonb_build_object(
+      'status',rr.status,'reason',rr.reason,'photo_url',rr.photo_url,'requested_at',rr.requested_at,
+      'approved_at',rr.approved_at,'approval_reason',rr.approval_reason,'rejected_at',rr.rejected_at,
+      'rejection_reason',rr.rejection_reason,'inspected_at',rr.inspected_at,'inspection_note',rr.inspection_note,
+      'received_at',rr.received_at,'refund_amount_vnd',rr.refund_amount_vnd::text,'refunded_at',rr.refunded_at,
+      'refund_note',CASE WHEN ${admin?'true':'false'} THEN rr.refund_note END
+    ) END AS return_request
+    FROM app.orders o LEFT JOIN app.order_return_requests rr ON rr.order_id=o.id
+    WHERE o.id=$1 ${admin?'':'AND o.user_id=$2'}`,admin?[req.params.id]:[req.params.id,(res.locals.profile as Profile).id]);
+  if(!r.rows.length)throw new HttpError(404,'ORDER_NOT_FOUND','Không tìm thấy đơn hàng.');
+  const items=await db.query('SELECT id,product_name_snapshot,sku_snapshot,unit_price_vnd,quantity,line_total_vnd,returned_received,returned_sellable FROM app.order_items WHERE order_id=$1 ORDER BY id',[req.params.id]);
+  const history=await db.query('SELECT from_status,to_status,reason,created_at,actor_kind FROM app.order_status_history WHERE order_id=$1 ORDER BY created_at,id',[req.params.id]);
+  const cancellation=await db.query('SELECT status,reason,created_at,decision_reason,reviewed_at FROM app.order_cancellation_requests WHERE order_id=$1',[req.params.id]);
+  const delivery=await db.query('SELECT id,reason,created_at FROM app.order_delivery_events WHERE order_id=$1 ORDER BY created_at,id',[req.params.id]);
+  const {return_request:orderReturn,...order}=r.rows[0];
+  res.json({order,items:items.rows,history:history.rows,cancellation:cancellation.rows[0]??null,deliveryEvents:delivery.rows,orderReturn});
+ });
+ if(!admin)router.post('/',async(req,res)=>{
+  const input=parse(checkout,req.body);const {idempotencyKey,...body}=input;
+  body.items.sort((a,b)=>a.productId.localeCompare(b.productId));
+  const hash=createHash('sha256').update(JSON.stringify(body)).digest('hex');
+  const r=await db.query<{id:string}>('SELECT app.place_order($1,$2,$3,$4,$5,$6,$7::jsonb) AS id',[(res.locals.profile as Profile).id,idempotencyKey,hash,input.recipientName,input.recipientPhone,input.shippingAddress,JSON.stringify(body.items)]);
+  res.json({id:r.rows[0].id});
+ });
+ if(admin)router.put('/:id/status',async(req,res)=>{
+  const input=parse(transition,req.body);
+  await db.query('SELECT app.transition_order($1,$2,$3,$4,$5)',[(res.locals.profile as Profile).id,req.params.id,input.expectedStatus,input.status,input.reason]);res.json({updated:true});
+ });
+ if(!admin)router.post('/:id/cancel',async(req,res)=>{
+  const input=parse(z.object({expectedStatus:z.enum(['pending','confirmed']),reason:z.string().trim().min(1).max(500)}).strict(),req.body);
+  const result=await db.query<{outcome:string}>('SELECT app.customer_cancel_order($1,$2,$3,$4) AS outcome',[(res.locals.profile as Profile).id,req.params.id,input.expectedStatus,input.reason]);
+  res.json(result.rows[0]);
+ });
+ if(admin)router.put('/:id/cancellation',async(req,res)=>{
+  const input=parse(z.object({decision:z.enum(['approved','rejected']),reason:z.string().trim().min(1).max(500)}).strict(),req.body);
+  await db.query('SELECT app.review_order_cancellation($1,$2,$3,$4)',[(res.locals.profile as Profile).id,req.params.id,input.decision,input.reason]);
+  res.json({updated:true});
+ });
+ if(!admin)router.post('/:id/received',async(req,res)=>{
+  parse(z.object({}).strict(),req.body);
+  await db.query('SELECT app.confirm_order_received($1,$2)',[(res.locals.profile as Profile).id,req.params.id]);res.json({updated:true});
+ });
+ if(admin)router.post('/:id/delivery-failure',async(req,res)=>{
+  const input=parse(z.object({requestKey:z.string().uuid(),reason:z.string().trim().min(1).max(500)}).strict(),req.body);
+  await db.query('SELECT app.record_delivery_failure($1,$2,$3,$4)',[(res.locals.profile as Profile).id,req.params.id,input.requestKey,input.reason]);res.json({updated:true});
+ });
+ if(admin)router.post('/:id/return-received',async(req,res)=>{
+  const input=parse(z.object({reason:z.string().trim().min(1).max(500),items:returnLines}).strict(),req.body);
+  await db.query('SELECT app.receive_failed_delivery($1,$2,$3,$4::jsonb)',[(res.locals.profile as Profile).id,req.params.id,input.reason,JSON.stringify(input.items)]);res.json({updated:true});
+ });
+
+ if(!admin)router.post('/:id/return-request',async(req,res)=>{
+  const {reason,photoUrl}=parse(z.object({reason:returnNote,photoUrl:returnPhoto.optional()}).strict(),req.body);
+  const {id:actor} = res.locals.profile as Profile;
+  await db.query('SELECT app.request_order_return($1,$2,$3,$4)',[actor,req.params.id,reason,photoUrl??null]);
+  res.json({updated:true});
+ });
+ if(admin)router.post('/:id/return-review',async(req,res)=>{
+  const {decision,reason}=parse(z.object({decision:z.enum(['approved','rejected']),reason:returnNote}).strict(),req.body);
+  const {id:actor} = res.locals.profile as Profile;
+  await db.query('SELECT app.review_order_return($1,$2,$3,$4)',[actor,req.params.id,decision,reason]);
+  res.json({updated:true});
+ });
+ if(admin)router.post('/:id/return-inspection',async(req,res)=>{
+  const {note,items,acceptAll}=parse(z.object({note:returnNote,items:returnLines,acceptAll:z.boolean()}).strict(),req.body);
+  const {id:actor} = res.locals.profile as Profile;
+  await db.query('SELECT app.inspect_order_return($1,$2,$3,$4::jsonb,$5)',[actor,req.params.id,note,JSON.stringify(items),acceptAll]);
+  res.json({updated:true});
+ });
+ if(admin)router.post('/:id/return-refund',async(req,res)=>{
+  const {note}=parse(z.object({note:returnNote}).strict(),req.body);
+  const {id:actor} = res.locals.profile as Profile;
+  await db.query('SELECT app.confirm_order_refund($1,$2,$3)',[actor,req.params.id,note]);
+  res.json({updated:true});
+ });
+ return router;
+}

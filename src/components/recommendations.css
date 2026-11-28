@@ -1,0 +1,79 @@
+.recommendation-panel {
+  padding: 32px;
+}
+
+.recommendation-panel h2,
+.recommendation-panel p {
+  margin-bottom: 12px;
+}
+
+.recommendation-error {
+  margin-bottom: 16px;
+}
+
+.recommendation-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recommendation-card {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.recommendation-card:hover {
+  border-color: #7ab19a;
+}
+
+.recommendation-art {
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  background: #f2f4ec;
+}
+
+.recommendation-art svg {
+  width: 100%;
+  height: 90px;
+}
+
+.recommendation-card strong {
+  margin-top: auto;
+  color: var(--green);
+}
+
+@media (max-width: 980px) {
+  .recommendation-trigger span {
+    display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .recommendation-panel {
+    padding: 26px 20px;
+  }
+
+  .recommendation-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .header-inner:has(.recommendation-trigger) {
+    gap: 8px;
+  }
+
+  .header-actions:has(.recommendation-trigger) {
+    gap: 8px;
+  }
+}
