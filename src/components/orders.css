@@ -1,0 +1,29 @@
+.order-panel {
+  padding: clamp(18px, 4vw, 36px);
+  display: grid;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.order-panel h2 { margin: 0; padding-right: 36px; }
+.order-panel p, .order-panel ul { margin: 0; line-height: 1.6; }
+.order-summary {
+  display: grid;
+  gap: 12px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.order-panel .order-controls { display: flex; flex-wrap: wrap; gap: 10px; }
+.order-controls:empty { display: none; }
+.order-action-form, .order-action-form label { display: grid; gap: 12px; }
+.order-action-form textarea {
+  font: inherit;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #a6b5ae;
+  border-radius: 6px;
+  resize: vertical;
+}
+.order-reference { color: var(--green); }
+@media (max-width: 600px) {
+  .order-controls .button { width: 100%; }
+}
