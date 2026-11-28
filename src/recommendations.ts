@@ -2,7 +2,7 @@ import type { RecommendationSnapshot } from '../shared/recommendations';
 import { request } from './api';
 
 const browserKey = 'goc-may:view-browser';
-export const snapshotKey = (accountId: string) => 'goc-may:recommendations:' + accountId;
+export const snapshotKey = (accountId: string) => 'goc-may:recommendations:v2:' + accountId;
 let browserId: string | undefined;
 
 function loadBrowserId() {

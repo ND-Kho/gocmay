@@ -29,6 +29,7 @@ const readinessQuery={
   query_timeout:5_000,
   text:`WITH required_functions(signature) AS (VALUES
     ('app.search_key(text)'),
+    ('app.save_product_review(uuid,uuid,uuid,integer,text)'),
     ('app.place_order(uuid,uuid,text,text,text,text,jsonb)'),
     ('app.transition_order(uuid,uuid,text,text,text)'),
     ('app.customer_cancel_order(uuid,uuid,text,text)'),

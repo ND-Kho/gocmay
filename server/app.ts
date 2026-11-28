@@ -89,6 +89,19 @@ export function createApp(options: Options) {
     const rows=await options.db.query(`SELECT ${projection} FROM app.products p JOIN app.categories c ON c.id=p.category_id WHERE ${clause} ORDER BY ${orders[q.sort]} LIMIT ${limit} OFFSET ${offset}`,values);
     res.json({items:rows.rows.map(mapProduct),total:Number(total.rows[0].count),page:q.page,limit:q.limit});
   });
+  app.get('/api/products/:slug/reviews',async(req,res)=>{
+    const page=z.coerce.number().int().min(1).max(10000).default(1).safeParse(req.query.page);
+    if(!page.success)throw new HttpError(400,'INVALID_PAGE','Trang không hợp lệ.');
+    const result=await options.db.query(`SELECT count(r.id)::int AS count, round(avg(r.rating),1)::float AS average,p.id
+      FROM app.products p JOIN app.categories c ON c.id=p.category_id LEFT JOIN app.reviews r ON r.product_id=p.id
+      WHERE p.slug=$1 AND p.status='active' AND c.is_active GROUP BY p.id`,[req.params.slug]);
+    const summary=result.rows[0];
+    if(!summary)throw new HttpError(404,'NOT_FOUND','Không tìm thấy sản phẩm.');
+    const reviews=await options.db.query(`SELECT r.id,pr.display_name,r.rating,r.comment,r.updated_at
+      FROM app.reviews r JOIN app.profiles pr ON pr.id=r.user_id WHERE r.product_id=$1
+      ORDER BY r.updated_at DESC,r.id LIMIT 10 OFFSET $2`,[summary.id,(page.data-1)*10]);
+    res.set('Cache-Control','no-store').json({count:summary.count,average:summary.average,items:reviews.rows});
+  });
   app.get('/api/products/:slug',async(req,res)=>{
     if(!/^[a-z0-9-]{1,100}$/.test(req.params.slug))throw new HttpError(400,'INVALID_SLUG','Đường dẫn sản phẩm không hợp lệ.');
     const r=await options.db.query(`SELECT ${projection} FROM app.products p JOIN app.categories c ON c.id=p.category_id WHERE p.slug=$1 AND p.status='active' AND c.is_active=true`,[req.params.slug]);

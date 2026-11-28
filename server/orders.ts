@@ -44,7 +44,11 @@ export function ordersRouter(db:Sql,admin=false){
     FROM app.orders o LEFT JOIN app.order_return_requests rr ON rr.order_id=o.id
     WHERE o.id=$1 ${admin?'':'AND o.user_id=$2'}`,admin?[req.params.id]:[req.params.id,(res.locals.profile as Profile).id]);
   if(!r.rows.length)throw new HttpError(404,'ORDER_NOT_FOUND','Không tìm thấy đơn hàng.');
-  const items=await db.query('SELECT id,product_name_snapshot,sku_snapshot,unit_price_vnd,quantity,line_total_vnd,returned_received,returned_sellable FROM app.order_items WHERE order_id=$1 ORDER BY id',[req.params.id]);
+  const items=await db.query(`SELECT li.id,li.product_name_snapshot,li.sku_snapshot,li.unit_price_vnd,li.quantity,
+    li.line_total_vnd,li.returned_received,li.returned_sellable,
+    r.rating AS review_rating,r.comment AS review_comment
+    FROM app.order_items li LEFT JOIN app.reviews r ON r.product_id=li.product_id AND r.user_id=$2
+    WHERE li.order_id=$1 ORDER BY li.id`,[req.params.id,admin?null:(res.locals.profile as Profile).id]);
   const history=await db.query('SELECT from_status,to_status,reason,created_at,actor_kind FROM app.order_status_history WHERE order_id=$1 ORDER BY created_at,id',[req.params.id]);
   const cancellation=await db.query('SELECT status,reason,created_at,decision_reason,reviewed_at FROM app.order_cancellation_requests WHERE order_id=$1',[req.params.id]);
   const delivery=await db.query('SELECT id,reason,created_at FROM app.order_delivery_events WHERE order_id=$1 ORDER BY created_at,id',[req.params.id]);
@@ -61,6 +65,15 @@ export function ordersRouter(db:Sql,admin=false){
  if(admin)router.put('/:id/status',async(req,res)=>{
   const input=parse(transition,req.body);
   await db.query('SELECT app.transition_order($1,$2,$3,$4,$5)',[(res.locals.profile as Profile).id,req.params.id,input.expectedStatus,input.status,input.reason]);res.json({updated:true});
+ });
+ if(!admin)router.put('/:id/items/:item/review',async(req,res)=>{
+  const input=z.object({rating:z.number().int().min(1).max(5),comment:z.string().trim().min(1).max(2000)}).strict().safeParse(req.body);
+  if(!input.success||!z.string().uuid().safeParse(req.params.item).success)
+   throw new HttpError(400,'INVALID_REVIEW','Chọn từ 1 đến 5 sao và viết lý do tối đa 2.000 ký tự.');
+  const result=await db.query<{saved:boolean}>('SELECT app.save_product_review($1,$2,$3,$4,$5) AS saved',
+   [(res.locals.profile as Profile).id,req.params.id,req.params.item,input.data.rating,input.data.comment]);
+  if(!result.rows[0].saved)throw new HttpError(403,'REVIEW_INELIGIBLE','Bạn chưa thể đánh giá sản phẩm từ đơn này.');
+  res.json({saved:true});
  });
  if(!admin)router.post('/:id/cancel',async(req,res)=>{
   const input=parse(z.object({expectedStatus:z.enum(['pending','confirmed']),reason:z.string().trim().min(1).max(500)}).strict(),req.body);

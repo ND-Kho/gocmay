@@ -1,4 +1,4 @@
-import {afterAll,beforeAll,expect,it} from 'vitest';
+import {afterAll,beforeAll,beforeEach,expect,it} from 'vitest';
 import request from 'supertest';
 import {randomUUID} from 'node:crypto';
 import {createApp} from './app.js';
@@ -17,8 +17,10 @@ beforeAll(async()=>{
   await db.db.query("UPDATE app.profiles SET role='admin' WHERE id=$1",[ids.admin]);
   await db.db.query('UPDATE app.products SET stock_quantity=100 WHERE id=$1',[product.id]);
   await db.db.exec('SET ROLE gocmay_api');
-  app=createApp({db:db.adapter,verifyToken:async token=>Object.hasOwn(ids,token)?{id:ids[token as Account]}:null,authEnabled:true,mode:'live',origins:[]});
 },60_000);
+beforeEach(()=>{
+  app=createApp({db:db.adapter,verifyToken:async token=>Object.hasOwn(ids,token)?{id:ids[token as Account]}:null,authEnabled:true,mode:'live',origins:[]});
+});
 afterAll(async()=>{await db?.close();});
 
 function headers(account:Account){
@@ -85,11 +87,14 @@ it('saves a shortage, requires every item, and records only the original subtota
   const id=await delivered();
   const initial=await detail(id);
   const item=initial.items[0].id;
+  const rate=()=>request(app).put('/api/orders/'+id+'/items/'+item+'/review')
+    .set(headers('buyer')).send({rating:1,comment:'Chuột bị lỗi cảm biến'});
   const before=await stock();
   await submit(id).expect(200);
   await post('/admin/orders/'+id+'/return-review',{decision:'approved',reason:'Khách gọi thử'}).expect(403);
   await refund(id).expect(409);
   await review(id).expect(200);
+  await rate().expect(403);
   await inspect(id,item,1,1,false,'Thiếu một món').expect(200);
   expect(await stock()).toBe(before);
   const draft=await detail(id);
@@ -102,6 +107,8 @@ it('saves a shortage, requires every item, and records only the original subtota
   expect(await stock()).toBe(before+1);
   let updated=await detail(id);
   expect(updated.order.payment_status).toBe('refund_pending');
+  expect(updated.order.status).toBe('delivered');
+  await rate().expect(200);
   expect(updated.orderReturn).toMatchObject({status:'received',refund_amount_vnd:String(initial.order.subtotal_vnd),refunded_at:null});
   expect(Number(initial.order.total_vnd)-Number(updated.orderReturn.refund_amount_vnd)).toBe(30000);
   await Promise.all([refund(id).expect(200),refund(id).expect(200)]);
@@ -161,4 +168,28 @@ it('limits direct return-table writes and database routines to the intended role
       }finally{await db.db.exec('RESET ROLE');}
     });
   }
+});
+
+it('accepts reviews from verified purchases, replaces repeat ratings and uses the current vote for discovery',async()=>{
+  const id=await delivered();
+  const line=(await detail(id)).items[0].id;
+  const endpoint='/api/orders/'+id+'/items/'+line+'/review';
+  const rate=(rating:number,comment:string,account:Account='buyer')=>
+    request(app).put(endpoint).set(headers(account)).send({rating,comment});
+  const publicList=()=>request(app).get('/api/products/'+product.slug+'/reviews').expect(200);
+  const discover=async()=> (await request(app).post('/api/recommendations/personal')
+    .set(headers('other')).send({recalculate:true}).expect(200)).body.items.map((p:{id:string})=>p.id);
+  await rate(5,'Tốt').expect(403);
+  await post('/orders/'+id+'/received',{}).expect(200);
+  await rate(5,'  ').expect(400);
+  await rate(6,'Tốt').expect(400);
+  await rate(5,'Tốt','other').expect(403);
+  await request(app).put(endpoint).send({rating:5,comment:'Tốt'}).expect(401);
+  await Promise.all([rate(5,'Nhạy').expect(200),rate(5,'Nhạy').expect(200)]);
+  expect((await publicList()).body).toMatchObject({count:1,average:5,items:[{rating:5,comment:'Nhạy'}]});
+  expect((await discover())[0]).toBe(product.id);
+  await rate(1,'Cảm biến chậm').expect(200);
+  expect((await detail(id)).items[0]).toMatchObject({review_rating:1,review_comment:'Cảm biến chậm'});
+  expect((await publicList()).body).toMatchObject({count:1,average:1});
+  expect(await discover()).not.toContain(product.id);
 });

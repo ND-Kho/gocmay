@@ -3,6 +3,7 @@ import {request} from '../api';
 import Modal from './Modal';
 import OrderAction, {actionLabel, type OrderActionName} from './OrderAction';
 import './orders.css';
+import {ReviewForm,type ReviewItem} from './Reviews';
 import OrderDelivery from './OrderDelivery';
 import OrderReturn,{returnLabels} from './OrderReturn';
 import type {Cart} from '../../shared/cart';
@@ -18,8 +19,9 @@ export function Checkout({cart,token,onPlaced,disabled,onBusy}:{cart:Cart;token:
  <fieldset disabled={busy||disabled} style={{border:0,padding:0}}><label>Tên người nhận<input required maxLength={100} value={name} onChange={e=>setName(e.target.value)} autoComplete="name"/></label><label>Số điện thoại<input required type="tel" pattern="\+?[0-9]{8,15}" value={phone} onChange={e=>setPhone(e.target.value)} autoComplete="tel"/></label><label>Địa chỉ nhận hàng<input required minLength={5} maxLength={600} value={address} onChange={e=>setAddress(e.target.value)} autoComplete="street-address"/></label>
  {error&&<p role="alert" className="error">{error}</p>}<p>Thanh toán khi nhận hàng. Nếu giá hoặc tồn kho thay đổi, đơn sẽ chưa được tạo; hãy tải lại giỏ và kiểm tra.</p><button className="button primary" disabled={cart.hasUnavailableItems||!cart.items.length}>{busy?'Đang tạo đơn…':'Xác nhận đặt hàng'}</button></fieldset></form>;
 }
-export default function Orders({token,admin=false,initialId,onClose}:{token:string;admin?:boolean;initialId?:string;onClose:()=>void}){
+export default function Orders({token,admin=false,customer=false,initialId,onClose}:{token:string;admin?:boolean;customer?:boolean;initialId?:string;onClose:()=>void}){
  const [items,setItems]=useState<any[]>([]),[detail,setDetail]=useState<any>(null),[page,setPage]=useState(1),[reload,setReload]=useState(0),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+ const [reviewItem,setReviewItem]=useState<ReviewItem|null>(null);
  const [action,setAction]=useState<OrderActionName|null>(null);
  const [failureKey,setFailureKey]=useState(()=>crypto.randomUUID());
  const base=admin?'/admin/orders':'/orders';
@@ -33,6 +35,7 @@ export default function Orders({token,admin=false,initialId,onClose}:{token:stri
   const path=base+'/'+detail.order.id;
   try {
    await request(path+suffix,token,undefined,{method,body});
+   setReviewItem(null);
    setAction(null);
    setFailureKey(crypto.randomUUID());
    setReload(n=>n+1);
@@ -65,13 +68,17 @@ export default function Orders({token,admin=false,initialId,onClose}:{token:stri
   catch(e){setError((e as Error).message);return false;}finally{setBusy(false);}
  }
  const pendingCancellation=detail?.cancellation?.status==='pending';
- const title=action?actionLabel(action):admin?'Quản lý đơn hàng':'Đơn hàng của tôi';
- return <Modal wide={!action} title={title} onClose={()=>{if(!busy)onClose();}}><div className="order-panel">
+ const title=reviewItem?'Đánh giá sản phẩm':action?actionLabel(action):admin?'Quản lý đơn hàng':'Đơn hàng của tôi';
+ return <Modal wide={!action&&!reviewItem} title={title} onClose={()=>{if(!busy)onClose();}}><div className="order-panel">
  {error&&<p role="alert" className="error">{error}</p>}
- {action&&detail?<OrderAction key={action} action={action} number={detail.order.order_number} total={money(detail.order.total_vnd)} busy={busy} onBack={()=>selectAction(null)} onSubmit={submitAction}/>:<><h2>{title}</h2>
+ {reviewItem?<ReviewForm key={reviewItem.id} item={reviewItem} busy={busy}
+ onBack={()=>{setError('');setReviewItem(null);}}
+ onSave={(rating,comment)=>void updateOrder('/items/'+reviewItem.id+'/review','PUT',{rating,comment})}/>:action&&detail?<OrderAction key={action} action={action} number={detail.order.order_number} total={money(detail.order.total_vnd)} busy={busy} onBack={()=>selectAction(null)} onSubmit={submitAction}/>:<><h2>{title}</h2>
  {detail?<><div className="order-summary"><div><b className="order-reference">{detail.order.order_number}</b><p>{labels[detail.order.status]} · COD</p></div>
  <p>{detail.order.recipient_name} · {detail.order.recipient_phone}<br/>{detail.order.shipping_address}</p>
- <ul>{detail.items.map((i:any)=><li key={i.sku_snapshot}>{i.product_name_snapshot} × {i.quantity} — {money(i.line_total_vnd)}</li>)}</ul><p>Tiền hàng: {money(detail.order.subtotal_vnd)}<br/>Giao hàng: {money(detail.order.shipping_fee_vnd)}<br/><b>Tổng: {money(detail.order.total_vnd)}</b></p></div>
+ <ul>{detail.items.map((i:any)=><li key={i.sku_snapshot}>{i.product_name_snapshot} × {i.quantity} — {money(i.line_total_vnd)}
+ {customer&&!admin&&(detail.order.status==='completed'||(detail.order.delivered_at&&detail.orderReturn?.status==='received'&&i.returned_received>0))&&
+ <button className="button plain" disabled={busy} onClick={()=>{setError('');setReviewItem(i);}}>{i.review_rating?'Sửa đánh giá':'Đánh giá sản phẩm'}</button>}</li>)}</ul><p>Tiền hàng: {money(detail.order.subtotal_vnd)}<br/>Giao hàng: {money(detail.order.shipping_fee_vnd)}<br/><b>Tổng: {money(detail.order.total_vnd)}</b></p></div>
  <div className="order-controls">
  {admin&&!pendingCancellation&&['pending','confirmed'].includes(detail.order.status)&&<>
  <button className="button primary" disabled={busy} onClick={()=>void change(detail.order.status==='pending'?'confirmed':'shipping')}>{detail.order.status==='pending'?'Xác nhận đơn':'Đã bàn giao vận chuyển'}</button>

@@ -49,17 +49,17 @@ it('isolates personal recommendations and delays a new ranking until the tab ret
   await view('missing', browser).expect(404);
   await view(seen.slug, browser).expect(200);
   const initial = await snapshot();
-  expect(initial.items).toEqual([]);
+  expect(initial.items).toHaveLength(4);
 
   await view(seen.slug, browser, 'viewer').expect(200);
-  expect((await snapshot(initial, false)).items).toEqual([]);
+  expect((await snapshot(initial, false)).items).toEqual(initial.items);
   const firstReturn = await snapshot(initial);
   expect(firstReturn.items).toHaveLength(4);
   expect(firstReturn.items.every(item => item.categoryId === seen.categoryId && item.id !== seen.id)).toBe(true);
   expect(await snapshot(firstReturn)).toEqual(firstReturn);
 
   const other = await request(app).post('/api/recommendations/personal').set('Authorization', 'Bearer buyer').send({ recalculate: true }).expect(200);
-  expect(other.body.items).toEqual([]);
+  expect(other.body.items).toHaveLength(4);
 });
 
 it('counts one view per account and product across devices, while keeping guest events separate from personal history', async () => {
