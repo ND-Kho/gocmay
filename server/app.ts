@@ -36,7 +36,7 @@ const returnErrors:Record<string,{status:number;message:string}>={
 const categorySlugs = ['keyboard','mouse','audio','webcam','hub'] as const;
 const querySchema = z.object({
   q: z.string().trim().max(100).optional(), category:z.enum(categorySlugs).optional(),
-  sort:z.enum(['newest','price_asc','price_desc','name']).default('newest'),
+  sort:z.enum(['relevance','newest','price_asc','price_desc','name']).optional(),
   inStock:z.enum(['true','false']).optional(),
   minPrice:z.coerce.number().int().min(0).max(1_000_000_000).optional(),
   maxPrice:z.coerce.number().int().min(0).max(1_000_000_000).optional(),
@@ -90,10 +90,53 @@ export function createApp(options: Options) {
     if(q.maxPrice!==undefined)where.push('p.price_vnd<='+arg(q.maxPrice));
     const clause=where.join(' AND ');
     const total=await options.db.query<{count:string}>(`SELECT count(*)::text AS count FROM app.products p JOIN app.categories c ON c.id=p.category_id WHERE ${clause}`,values);
+    const sort=q.sort??(q.q?'relevance':'newest');
+    const relevance=sort==='relevance'&&q.q;
     const orders={newest:'p.created_at DESC,p.id',price_asc:'p.price_vnd,p.id',price_desc:'p.price_vnd DESC,p.id',name:'p.name,p.id'};
+    let orderBy=orders[sort==='relevance'?'newest':sort];
+    if(relevance){
+      // Five baseline ratings temper single reviews. A bounded sales bonus rewards demand.
+      const term='app.search_key('+arg(q.q)+')';
+      orderBy=`CASE WHEN ${term} IN (app.search_key(p.name),app.search_key(p.sku)) THEN 2
+        WHEN strpos(' '||replace(app.search_key(p.name||' '||p.sku),'-',' ')||' ',
+                    ' '||replace(${term},'-',' ')||' ')>0 THEN 1
+        ELSE 0 END DESC,
+        (coalesce(stars.rating_sum,0)+17.5)/(stars.review_count+5)
+          + 0.35*sales.units_sold::numeric/(sales.units_sold+10) DESC,
+        stars.review_count DESC,sales.units_sold DESC,${orders.newest}`;
+    }
     const limit=arg(q.limit), offset=arg((q.page-1)*q.limit);
-    const rows=await options.db.query(`SELECT ${projection} FROM app.products p JOIN app.categories c ON c.id=p.category_id WHERE ${clause} ORDER BY ${orders[q.sort]} LIMIT ${limit} OFFSET ${offset}`,values);
-    res.json({items:rows.rows.map(mapProduct),total:Number(total.rows[0].count),page:q.page,limit:q.limit});
+    const activity=`
+      LEFT JOIN LATERAL (
+        SELECT round(avg(r.rating),1)::float8 AS stars_average,
+          count(*)::int AS review_count,sum(r.rating) AS rating_sum
+        FROM app.reviews r
+        WHERE r.product_id=p.id
+          AND r.created_at BETWEEN statement_timestamp()-interval '720 hours' AND statement_timestamp()
+      ) stars ON true
+      LEFT JOIN LATERAL (
+        SELECT coalesce(sum(li.quantity-CASE WHEN rr.status='received' THEN coalesce(li.returned_received,0) ELSE 0 END),0) AS units_sold
+        FROM app.order_items li
+        JOIN app.orders o ON o.id=li.order_id
+        LEFT JOIN app.order_return_requests rr ON rr.order_id=o.id
+        WHERE li.product_id=p.id AND o.status IN ('delivered','completed')
+          AND o.delivered_at BETWEEN statement_timestamp()-interval '720 hours' AND statement_timestamp()
+      ) sales ON true`;
+    const paging=`ORDER BY ${orderBy} LIMIT ${limit} OFFSET ${offset}`;
+    const stats='stars.stars_average,stars.review_count,sales.units_sold';
+    const rows=await options.db.query(relevance
+      ?`SELECT ${projection},${stats} FROM app.products p JOIN app.categories c ON c.id=p.category_id
+        ${activity} WHERE ${clause} ${paging}`
+      :`SELECT p.*,${stats} FROM (
+        SELECT ${projection} FROM app.products p JOIN app.categories c ON c.id=p.category_id
+        WHERE ${clause} ${paging}
+      ) p ${activity} ORDER BY ${orderBy}`,values);
+    res.json({items:rows.rows.map(row=>({
+      ...mapProduct(row),
+      recentActivity:{
+        averageStars:row.stars_average,reviewCount:Number(row.review_count),unitsSold:Number(row.units_sold),
+      },
+    })),total:Number(total.rows[0].count),page:q.page,limit:q.limit});
   });
   app.get('/api/products/:slug/reviews',async(req,res)=>{
     const page=z.coerce.number().int().min(1).max(10000).default(1).safeParse(req.query.page);

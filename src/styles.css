@@ -36,3 +36,15 @@
     text-align: center;
   }
 }
+
+.product-activity {
+  display: grid;
+  gap: 3px;
+  margin: 6px 0 8px;
+  color: #4b574f;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.product-star {
+  color: #97630f;
+}

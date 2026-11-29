@@ -25,3 +25,9 @@ Dùng cấu hình live trỏ tới Supabase thử nghiệm đã được duyệt
 2. Mở vài sản phẩm cùng danh mục. Kiểm tra danh sách vẫn giữ thứ tự khi tải lại tab.
 3. Chuyển sang một tab khác, rồi quay lại tab Góc Máy. Kiểm tra hệ thống đề xuất các mẫu cùng danh mục đã xem. Đối chiếu giá, tồn và các mẫu đã xem.
 4. Đăng xuất và mở sản phẩm. Kiểm tra catalogue vẫn hoạt động và trang chủ ẩn kệ gợi ý và thanh điều hướng ẩn giỏ hàng.
+
+## Thống kê trên danh sách sản phẩm và tìm kiếm
+
+Thẻ sản phẩm hiển thị điểm sao trung bình, số đánh giá và số món đã bán trong 30 ngày gần nhất. Một đánh giá thuộc kỳ theo thời điểm tạo. Nếu khách sửa đánh giá, dùng số sao hiện tại. Số món bán tính theo ngày giao thành công và trừ số lượng shop đã kiểm nhận trả. Đơn đang giao, đơn hủy và đơn giao thất bại nằm ngoài số liệu.
+
+Khi nhập từ khóa, thứ tự mặc định là **Phù hợp nhất**. Hệ thống xếp kết quả khớp tên hoặc SKU đầy đủ trước, ưu tiên tiếp kết quả khớp nguyên từ rồi đến khớp một phần. Trong mỗi nhóm, điểm xếp hạng kết hợp điểm sao và số món bán. Điểm sao được tính với trọng số tương đương năm đánh giá ở mức 3,5 sao. Doanh số đóng góp thêm tối đa 0,35 điểm. Số đánh giá, số món bán, ngày tạo và ID phân thứ tự khi bằng điểm. Khách có thể chọn sắp xếp theo giá, tên hoặc ngày thêm.

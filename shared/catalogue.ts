@@ -1,9 +1,11 @@
 export type ProductKind = 'keyboard' | 'mouse' | 'audio' | 'webcam' | 'hub';
 export type Category = { id: string; slug: ProductKind; name: string; description: string; count?: number };
+export type RecentProductActivity = { averageStars: number | null; reviewCount: number; unitsSold: number };
 export type Product = {
   id: string; categoryId: string; categorySlug: ProductKind; sku: string; slug: string;
   name: string; description: string; priceVnd: number; stockQuantity: number;
   color: string; specs: Record<string, string>; createdAt: string;
+  recentActivity?: RecentProductActivity;
 };
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 export const categories: Category[] = [
@@ -55,7 +57,22 @@ export function selectSampleProducts(query: ProductQuery) {
   const list = sampleProducts.filter(p => (!q || normalize(`${p.name} ${p.sku}`).includes(q)) &&
     (!query.category || p.categorySlug === query.category) && (!query.inStock || p.stockQuantity > 0) &&
     (query.minPrice === undefined || p.priceVnd >= query.minPrice) && (query.maxPrice === undefined || p.priceVnd <= query.maxPrice));
-  list.sort((a,b) => query.sort === 'price_asc' ? a.priceVnd-b.priceVnd || a.id.localeCompare(b.id) : query.sort === 'price_desc' ? b.priceVnd-a.priceVnd || a.id.localeCompare(b.id) : query.sort === 'name' ? a.name.localeCompare(b.name,'vi') : b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
+  const sort = query.sort ?? (q ? 'relevance' : 'newest');
+  function relevance(product: Product) {
+    if ([product.name, product.sku].some(value => normalize(value) === q)) return 2;
+    const text = normalize(product.name + ' ' + product.sku).replaceAll('-', ' ');
+    return (' ' + text + ' ').includes(' ' + q.replaceAll('-', ' ') + ' ') ? 1 : 0;
+  }
+  list.sort((a, b) => {
+    if (sort === 'price_asc') return a.priceVnd - b.priceVnd || a.id.localeCompare(b.id);
+    if (sort === 'price_desc') return b.priceVnd - a.priceVnd || a.id.localeCompare(b.id);
+    if (sort === 'name') return a.name.localeCompare(b.name, 'vi') || a.id.localeCompare(b.id);
+    if (sort === 'relevance' && q) {
+      const difference = relevance(b) - relevance(a);
+      if (difference) return difference;
+    }
+    return b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id);
+  });
   const page=query.page??1, limit=query.limit??12;
   return { items:list.slice((page-1)*limit,page*limit), total:list.length, page, limit };
 }

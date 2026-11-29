@@ -45,6 +45,67 @@ describe('Catalogue API against PostgreSQL engine',()=>{
     const b=await request(app).get('/api/products').query({q:'BAN PHIM'}).expect(200);
     expect(a.body.total).toBe(8);expect(b.body.total).toBe(8);expect(a.body.items.map((p:any)=>p.id)).toEqual(b.body.items.map((p:any)=>p.id));
   });
+  it('shows rolling 30-day reviews and net delivered units without counting draft returns or older sales',async()=>{
+    const [product,empty]=sampleProducts;
+    await privileged(async()=>{
+      await database.db.query(`
+        INSERT INTO app.reviews(user_id,product_id,rating,comment,created_at,updated_at) VALUES
+          ($1,$4,5,'Gần đây',now()-interval '719 hours',now()),
+          ($2,$4,4,'Gần đây',now()-interval '10 hours',now()),
+          ($3,$4,1,'Cũ',now()-interval '721 hours',now())
+      `,[customer,admin,blocked,product.id]);
+      await database.db.query(`
+        WITH fixtures(status,age_hours,quantity,returned,return_status) AS (VALUES
+          ('delivered',1,3,0,NULL),
+          ('completed',12,2,1,'received'),
+          ('delivered',2,4,2,'approved'),
+          ('completed',721,9,0,NULL),
+          ('shipping',NULL,7,0,NULL),
+          ('returned',NULL,3,0,NULL),
+          ('cancelled',NULL,6,0,NULL),
+          ('completed',NULL,5,0,NULL)
+        ), sample AS MATERIALIZED (
+          SELECT gen_random_uuid() AS id,* FROM fixtures
+        ), orders AS (
+          INSERT INTO app.orders(id,order_number,user_id,status,recipient_name,recipient_phone,shipping_address,
+            subtotal_vnd,shipping_fee_vnd,total_vnd,idempotency_key,request_hash,delivered_at,completed_at)
+          SELECT id,'STAT-'||id,$1,status,'Khách mẫu','0901234567','Địa chỉ thử',100000,0,100000,id,repeat('a',64),
+            now()-age_hours*interval '1 hour',CASE WHEN status='completed' THEN now() END FROM sample RETURNING id
+        ), lines AS (
+          INSERT INTO app.order_items(order_id,product_id,sku_snapshot,product_name_snapshot,unit_price_vnd,quantity,returned_received)
+          SELECT id,$2,'TEST','Sản phẩm mẫu',100000,quantity,returned FROM sample JOIN orders USING (id)
+        )
+        INSERT INTO app.order_return_requests(order_id,status,reason,received_at,refund_amount_vnd)
+        SELECT id,return_status,'Lý do mẫu',CASE WHEN return_status='received' THEN now() END,
+          CASE WHEN return_status='received' THEN 100000 END
+        FROM sample JOIN orders USING (id) WHERE return_status IS NOT NULL
+      `,[customer,product.id]);
+    });
+    const {body}=await request(app).get('/api/products').query({category:'keyboard'}).expect(200);
+    expect(body.items.find((item:{id:string})=>item.id===product.id).recentActivity)
+      .toEqual({averageStars:4.5,reviewCount:2,unitsSold:8});
+    expect(body.items.find((item:{id:string})=>item.id===empty.id).recentActivity)
+      .toEqual({averageStars:null,reviewCount:0,unitsSold:0});
+  });
+  it('orders relevant matches before popular substring matches and honors explicit price sort',async()=>{
+    const [reviewed,oneReview,exact,substring]=sampleProducts.slice(8,12);
+    await privileged(async()=>{
+      await database.db.query("UPDATE app.products SET name='Chuột T46' WHERE id=$1",[exact.id]);
+      await database.db.query("UPDATE app.products SET name='Chuột T460' WHERE id=$1",[substring.id]);
+      await database.db.query(`
+        INSERT INTO app.reviews(user_id,product_id,rating,comment) VALUES
+          ($1,$4,5,'Mẫu'),($2,$4,5,'Mẫu'),($3,$4,4,'Mẫu'),($1,$5,5,'Mẫu'),
+          ($1,$6,5,'Mẫu'),($2,$6,5,'Mẫu'),($3,$6,5,'Mẫu')
+      `,[customer,admin,blocked,reviewed.id,oneReview.id,substring.id]);
+    });
+    const {body:narrow}=await request(app).get('/api/products').query({q:'T46'}).expect(200);
+    expect(narrow.items.map((item:{id:string})=>item.id)).toEqual([exact.id,substring.id]);
+    const {body:broad}=await request(app).get('/api/products').query({q:'chuot'}).expect(200);
+    const ids=broad.items.map((item:{id:string})=>item.id);
+    expect(ids.indexOf(reviewed.id)).toBeLessThan(ids.indexOf(oneReview.id));
+    const {body:price}=await request(app).get('/api/products').query({q:'T46',sort:'price_asc'}).expect(200);
+    expect(price.items.map((item:{id:string})=>item.id)).toEqual([substring.id,exact.id]);
+  });
   it('hides inactive products on both list and detail endpoints',async()=>{
     const p=sampleProducts[0];
     await privileged(()=>database.db.query("UPDATE app.products SET status='inactive' WHERE id=$1",[p.id]));
