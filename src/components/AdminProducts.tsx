@@ -82,7 +82,7 @@ export default function AdminProducts({token,onClose}:{token:string;onClose:()=>
           <label>Giá bán (VNĐ)<input type="number" required min={0} max={1000000000} step={1} value={form.price} onChange={e=>set('price',e.target.value)}/></label>
           <label>Trạng thái<select value={form.status} onChange={e=>set('status',e.target.value)}><option value="inactive">Ẩn sản phẩm</option><option value="active">Đang bán</option></select></label>
           {!selected&&<label>Tồn kho ban đầu<input type="number" required min={0} max={2147483647} step={1} value={form.stock} onChange={e=>set('stock',e.target.value)}/></label>}
-          <label>Màu hình minh họa<input type="color" value={form.color} onChange={e=>set('color',e.target.value)}/></label>
+          <label>Màu ảnh sản phẩm<input type="color" value={form.color} onChange={e=>set('color',e.target.value)}/></label>
           <label className="admin-span">Mô tả<textarea rows={4} maxLength={10000} value={form.description} onChange={e=>set('description',e.target.value)}/></label>
           <label className="admin-span">Thông số (mỗi dòng: Tên: Giá trị)<textarea rows={4} value={form.specs} onChange={e=>set('specs',e.target.value)} placeholder={'Kết nối: Bluetooth / USB-C\nBảo hành: 12 tháng'}/></label>
         </div><div className="admin-actions"><button className="button primary" disabled={conflict}>{busy?'Đang lưu…':'Lưu sản phẩm'}</button><button type="button" className="button secondary" onClick={back}>Quay lại</button></div></fieldset>

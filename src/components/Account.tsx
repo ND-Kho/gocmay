@@ -58,7 +58,7 @@ export default function Account({onClose,session,profile,profileError,onAdmin,on
   async function loadAdmin(){if(!session)return;setError('');try{const r=await request<{summary:Record<string,number>}>('/admin/summary',session.access_token);setAdmin(r.summary);}catch(e){setError((e as Error).message);}}
   return <Modal title="Tài khoản của bạn" onClose={onClose}>
     <div className="account-icon"><UserRound size={27}/></div>
-    {preview||!supabase?<><p className="eyebrow">HẸN BẠN SỚM</p><h2>Một góc riêng<br/>dành cho bạn.</h2><p className="muted">Tài khoản đang được thiết lập. Trong bản xem thử này, bạn có thể tìm kiếm, lọc và khám phá sản phẩm.</p><button className="button primary full" onClick={onClose}>Tiếp tục khám phá <ArrowRight size={18}/></button></>:session?<>
+    {preview||!supabase?<><p className="eyebrow">HẸN BẠN SỚM</p><h2>Một góc riêng<br/>dành cho bạn.</h2><p className="muted">Tài khoản đang được thiết lập. Bạn có thể tìm kiếm, lọc và khám phá sản phẩm.</p><button className="button primary full" onClick={onClose}>Tiếp tục khám phá <ArrowRight size={18}/></button></>:session?<>
       <p className="eyebrow">TÀI KHOẢN</p><h2>Chào {profile?.display_name??'bạn'}.</h2>
       <p className="muted">{session.user.email}</p>{!profile&&!profileError&&<p role="status">Đang kiểm tra tài khoản…</p>}
       {profileError&&<p className="error" role="alert">{profileError}</p>}

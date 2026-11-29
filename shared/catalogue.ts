@@ -32,11 +32,11 @@ const prices: Record<ProductKind, number[]> = {
 };
 function specs(kind: ProductKind, i: number, model: string): Record<string, string> {
   switch (kind) {
-    case 'keyboard': return { 'Kết nối': i % 2 ? 'Bluetooth / USB-C' : 'USB-C', 'Bố cục': `${model.match(/^K(\d+)/)?.[1]} phím`, 'Keycap': 'PBT', 'Bảo hành mẫu': '12 tháng' };
-    case 'mouse': return { 'Kết nối': 'Bluetooth / USB receiver', 'Thiết kế': 'Đối xứng', 'Nguồn': 'Pin sạc USB-C', 'Bảo hành mẫu': '12 tháng' };
-    case 'audio': return { 'Kiểu dáng': 'Chụp tai', 'Kết nối': i % 2 ? 'Bluetooth' : 'USB-C / 3.5 mm', 'Micro': 'Tích hợp', 'Bảo hành mẫu': '12 tháng' };
-    case 'webcam': return { 'Độ phân giải': i % 2 ? '2K' : 'Full HD', 'Kết nối': 'USB', 'Lắp đặt': 'Kẹp màn hình', 'Bảo hành mẫu': '12 tháng' };
-    case 'hub': return { 'Đầu vào': 'USB-C', 'Cổng mở rộng': `${4 + i % 3} cổng`, 'Vỏ': 'Nhôm', 'Bảo hành mẫu': '12 tháng' };
+    case 'keyboard': return { 'Kết nối': i % 2 ? 'Bluetooth / USB-C' : 'USB-C', 'Bố cục': `${model.match(/^K(\d+)/)?.[1]} phím`, 'Keycap': 'PBT' };
+    case 'mouse': return { 'Kết nối': 'Bluetooth / USB receiver', 'Thiết kế': 'Đối xứng', 'Nguồn': 'Pin sạc USB-C' };
+    case 'audio': return { 'Kiểu dáng': 'Chụp tai', 'Kết nối': i % 2 ? 'Bluetooth' : 'USB-C / 3.5 mm', 'Micro': 'Tích hợp' };
+    case 'webcam': return { 'Độ phân giải': i % 2 ? '2K' : 'Full HD', 'Kết nối': 'USB', 'Lắp đặt': 'Kẹp màn hình' };
+    case 'hub': return { 'Đầu vào': 'USB-C', 'Cổng mở rộng': `${4 + i % 3} cổng`, 'Vỏ': 'Nhôm' };
   }
 }
 // Fictional seed products: never represent these prices/specifications as real offers.
@@ -44,7 +44,7 @@ export const sampleProducts: Product[] = categories.flatMap((category, c) => mod
   id: uuid(100 + c * 8 + i), categoryId: category.id, categorySlug: category.slug,
   sku: `GM-${model.toUpperCase().replaceAll(' ', '-')}`, slug: `${category.slug}-${model.toLowerCase().replaceAll(' ', '-')}`,
   name: `${category.slug === 'keyboard' ? 'Bàn phím' : category.slug === 'mouse' ? 'Chuột' : category.slug === 'audio' ? 'Tai nghe' : category.slug === 'webcam' ? 'Webcam' : 'Hub USB-C'} ${model}`,
-  description: `${category.description}. ${model} mang phong cách tối giản, dễ kết hợp cùng góc làm việc của bạn. Đây là sản phẩm minh họa dùng trong đề tài, thông số và giá chưa phải thông tin bán hàng thực tế.`,
+  description: `${category.description}. ${model} mang phong cách tối giản, dễ kết hợp cùng góc làm việc của bạn.`,
   priceVnd: prices[category.slug][i], stockQuantity: i === 7 ? 0 : 6 + (c + i) * 3,
   color: colors[(i + c) % colors.length], specs: specs(category.slug, i, model),
   createdAt: new Date(Date.UTC(2026, 9, 30 - i, 0, 0, 0)).toISOString(),

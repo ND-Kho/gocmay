@@ -34,4 +34,4 @@ Chọn **Bán chạy** để xếp sản phẩm theo số món bán trong 30 ng�
 
 ## Dữ liệu mẫu trên Render
 
-Bản Render hiển thị số sao, nội dung đánh giá và lượt bán mô phỏng từ 183 đơn. Chân trang ghi rõ đây là webshop đồ án có dữ liệu minh họa. Thêm tham số `demo=false` vào URL để xem đánh giá và lượt bán từ cơ sở dữ liệu. Dữ liệu mẫu được đọc từ mã ứng dụng và chỉ dùng trong danh sách sản phẩm, kết quả tìm kiếm và phần đánh giá của trang chi tiết. Đặt `CATALOGUE_DEMO=false` trên Render để tắt mục này.
+Bản Render hiển thị số sao, nội dung đánh giá và lượt bán mô phỏng từ 183 đơn. Thêm tham số `demo=false` vào URL để xem đánh giá và lượt bán từ cơ sở dữ liệu. Dữ liệu mẫu được đọc từ mã ứng dụng và chỉ dùng trong danh sách sản phẩm, kết quả tìm kiếm và phần đánh giá của trang chi tiết. Đặt `CATALOGUE_DEMO=false` trên Render để tắt mục này.
