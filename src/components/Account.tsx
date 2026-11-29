@@ -45,7 +45,7 @@ export function useAccount(){
   // Never render a previous account's profile during the effect transition.
   return {session,profile:session&&profile?.id===session.user.id?profile:null,error,authReady};
 }
-export default function Account({onClose,session,profile,profileError,onAdmin}:{onClose:()=>void;session:Session|null;profile:Profile|null;profileError:string;onAdmin:()=>void}){
+export default function Account({onClose,session,profile,profileError,onAdmin,onCustomers,onReputation}:{onClose:()=>void;session:Session|null;profile:Profile|null;profileError:string;onAdmin:()=>void;onCustomers:()=>void;onReputation:()=>void}){
   const [mode,setMode]=useState<'login'|'signup'>('login'),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[name,setName]=useState('');
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[admin,setAdmin]=useState<Record<string,number>|null>(null);
   async function submit(e:FormEvent){
@@ -62,6 +62,8 @@ export default function Account({onClose,session,profile,profileError,onAdmin}:{
       <p className="eyebrow">TÀI KHOẢN</p><h2>Chào {profile?.display_name??'bạn'}.</h2>
       <p className="muted">{session.user.email}</p>{!profile&&!profileError&&<p role="status">Đang kiểm tra tài khoản…</p>}
       {profileError&&<p className="error" role="alert">{profileError}</p>}
+      {profile?.role==='customer'&&<button className="button secondary full" onClick={onReputation}>Điểm uy tín</button>}
+      {profile?.role==='admin'&&<button className="button secondary full" onClick={onCustomers}>Quản lý khách hàng</button>}
       {profile?.role==='admin'&&<button className="button primary full" onClick={onAdmin}><ShieldCheck size={19}/> Quản lý sản phẩm</button>}
       {profile?.role==='admin'&&<button className="button secondary full" onClick={loadAdmin}><ShieldCheck size={19}/> Tổng quan quản trị</button>}
       {admin&&<div className="admin-stats"><span><b>{admin.products}</b>Sản phẩm</span><span><b>{admin.categories}</b>Danh mục</span><span><b>{admin.customers}</b>Khách hàng</span></div>}

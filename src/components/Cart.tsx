@@ -5,6 +5,7 @@ import {request} from '../api';
 import Modal from './Modal';
 import {ProductArt} from './ProductArt';
 import './cart.css';
+import {useOrderRestriction} from './Customers';
 import {Checkout} from './Orders';
 const money=(n:number)=>new Intl.NumberFormat('vi-VN',{style:'currency',currency:'VND',maximumFractionDigits:0}).format(n);
 
@@ -38,6 +39,7 @@ function Row({item,busy,update,remove}:{item:CartItem;busy:boolean;update:(item:
 }
 export default function Cart({token,onClose,onLogin,onPlaced}:{token?:string;onClose:()=>void;onLogin:()=>void;onPlaced:(id:string)=>void}){
   const [cart,setCart]=useState<CartData|null>(null),[reload,setReload]=useState(0),[loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[placing,setPlacing]=useState(false);
+  const restrictionReset=useOrderRestriction(token,reload);
   useEffect(()=>{
     if(!token){setCart(null);return;}
     const controller=new AbortController();setLoading(true);setError('');
@@ -65,7 +67,8 @@ export default function Cart({token,onClose,onLogin,onPlaced}:{token?:string;onC
         {cart.items.map(item=><Row key={item.id} item={item} busy={busy||loading||placing} update={(i,q)=>void mutate(i,q)} remove={i=>void mutate(i)}/>)}
         <div className="cart-summary"><span>Tạm tính{cart.hasUnavailableItems?' (các sản phẩm đủ điều kiện)':''}</span><strong>{money(cart.subtotalVnd)}</strong></div>
         {cart.hasUnavailableItems&&<p className="cart-warning">Các sản phẩm ngừng bán hoặc không đủ số lượng chưa được tính vào tạm tính.</p>}
-        <Checkout cart={cart} token={token} disabled={loading||busy||!!error} onBusy={setPlacing} onPlaced={onPlaced}/><p className="muted">Phí giao hàng cố định 30.000đ/đơn.</p>
+        {restrictionReset&&<p role="status" className="cart-warning">Điểm uy tín 0/10. Quyền đặt đơn tự mở lại ngày {restrictionReset} hoặc khi shop hoàn đủ điểm.</p>}
+        <Checkout cart={cart} token={token} disabled={loading||busy||!!error||!!restrictionReset} onBusy={setPlacing} onPlaced={onPlaced}/><p className="muted">Phí giao hàng cố định 30.000đ/đơn.</p>
       </>:<p className="cart-empty">Giỏ hàng đang trống. Hãy chọn một sản phẩm bạn thích.</p>}</>}
     </>}
     <button className="button plain" disabled={busy||placing} onClick={onClose}>Tiếp tục xem sản phẩm</button>

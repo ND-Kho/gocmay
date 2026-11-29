@@ -5,6 +5,7 @@ import {getCategories,getProducts,getProduct,preview} from './api';
 import {ProductArt,DeskScene} from './components/ProductArt';
 import Modal from './components/Modal';
 import Account,{useAccount} from './components/Account';
+import {AdminCustomers,CustomerReputation} from './components/Customers';
 import AdminProducts from './components/AdminProducts';
 import Cart,{AddToCart} from './components/Cart';
 import {ProductReviews} from './components/Reviews';
@@ -25,6 +26,7 @@ export default function App(){
   const [loading,setLoading]=useState(true),[error,setError]=useState(''),[retry,setRetry]=useState(0),[filtersOpen,setFiltersOpen]=useState(false);
   const [selected,setSelected]=useState<Product|null>(null),[detailError,setDetailError]=useState(''),[accountOpen,setAccountOpen]=useState(false);
   const [adminOpen,setAdminOpen]=useState(false),[cartOpen,setCartOpen]=useState(false);
+  const [customersOpen,setCustomersOpen]=useState(false),[reputationOpen,setReputationOpen]=useState(false);
   const [ordersOpen,setOrdersOpen]=useState<false|'mine'|'admin'>(false),[orderId,setOrderId]=useState<string>();
   const account=useAccount(), catalogueRef=useRef<HTMLElement>(null),searchRef=useRef<HTMLInputElement>(null);
   const viewedProduct=useRef<Product|null>(null);
@@ -68,6 +70,8 @@ export default function App(){
       try{sessionStorage.removeItem(snapshotKey(previousAccount.current));}catch{/* Storage can be disabled. */}
       setCartOpen(false);
       setOrdersOpen(false);
+      setCustomersOpen(false);
+      setReputationOpen(false);
     }
     previousAccount.current=accountId;
   },[accountId]);
@@ -130,7 +134,9 @@ export default function App(){
     {selected&&<Modal title={selected.name} onClose={closeProduct} wide><div className="detail-layout"><div className="detail-art"><ProductArt kind={selected.categorySlug} color={selected.color}/><span>{preview?'Ảnh minh họa sản phẩm':'Góc Máy collection'}</span></div><div className="detail-copy"><p className="eyebrow">{categories.find(c=>c.id===selected.categoryId)?.name??'GÓC MÁY'}</p><h2>{selected.name}</h2><p className="detail-price">{money(selected.priceVnd)}</p><span className={'stock-label '+(selected.stockQuantity?'':'empty')}><span/>{selected.stockQuantity?`Còn ${selected.stockQuantity} sản phẩm`:'Tạm hết hàng'}</span><p className="muted detail-description">{selected.description}</p><dl>{Object.entries(selected.specs).map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>{!preview&&<AddToCart key={selected.id+':'+(account.session?.user.id??'guest')} productId={selected.id} stock={selected.stockQuantity} token={account.session?.access_token} onLogin={()=>{closeProduct();setAccountOpen(true);}} onAdded={()=>{closeProduct();setCartOpen(true);}}/>}<button className="button secondary full" onClick={()=>{chooseCategory(selected.categorySlug);closeProduct();}}>Khám phá cùng danh mục <ArrowRight size={18}/></button><small className="sku">Mã sản phẩm: {selected.sku}</small></div></div>{!preview&&<ProductReviews key={selected.id} slug={selected.slug}/>}</Modal>}
     {cartOpen&&account.session&&<Cart key={account.session.user.id} token={account.session.access_token} onClose={()=>setCartOpen(false)} onPlaced={id=>{setCartOpen(false);setOrderId(id);setOrdersOpen('mine');setRetry(n=>n+1);}} onLogin={()=>{setCartOpen(false);setAccountOpen(true);}}/>}
     {ordersOpen&&account.session&&(ordersOpen==='mine'||account.profile?.role==='admin')&&<Orders key={account.session.user.id+ordersOpen} token={account.session.access_token} admin={ordersOpen==='admin'} customer={account.profile?.role==='customer'} initialId={orderId} onClose={()=>{setOrdersOpen(false);setRetry(n=>n+1);}}/>}
-    {accountOpen&&<Account onClose={()=>setAccountOpen(false)} session={account.session} profile={account.profile} profileError={account.error} onAdmin={()=>{setAccountOpen(false);setAdminOpen(true);}}/>}
+    {accountOpen&&<Account onClose={()=>setAccountOpen(false)} session={account.session} profile={account.profile} profileError={account.error} onAdmin={()=>{setAccountOpen(false);setAdminOpen(true);}} onCustomers={()=>{setAccountOpen(false);setCustomersOpen(true);}} onReputation={()=>{setAccountOpen(false);setReputationOpen(true);}}/>}
+    {customersOpen&&account.session&&account.profile?.role==='admin'&&<AdminCustomers token={account.session.access_token} onClose={()=>setCustomersOpen(false)}/>}
+    {reputationOpen&&account.session&&account.profile?.role==='customer'&&<CustomerReputation token={account.session.access_token} onClose={()=>setReputationOpen(false)}/>}
     {adminOpen&&account.session&&account.profile?.role==='admin'&&<AdminProducts token={account.session.access_token} onClose={()=>{setAdminOpen(false);setSelected(null);setRetry(n=>n+1);}}/>}
     {filtersOpen&&<Modal title="Bộ lọc sản phẩm" onClose={()=>setFiltersOpen(false)}><div className="mobile-filters">{filters}<button className="button primary full" onClick={()=>setFiltersOpen(false)}>Xem kết quả <ArrowRight size={17}/></button></div></Modal>}
     {detailError&&<Modal title="Không tìm thấy sản phẩm" onClose={()=>setDetailError('')}><h2>Không tìm thấy sản phẩm.</h2><p>{detailError}</p><button className="button primary" onClick={()=>setDetailError('')}>Tiếp tục khám phá</button></Modal>}

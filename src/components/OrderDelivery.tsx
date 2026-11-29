@@ -3,9 +3,10 @@ import {useState,type FormEvent} from 'react';
 type Item={id:string;product_name_snapshot:string;quantity:number;returned_received:number|null;returned_sellable:number|null};
 type Detail={order:{status:string;payment_status:string;delivered_at:string|null;auto_complete_at:string|null};items:Item[];orderReturn?:{status:string}|null;deliveryEvents:{id:string;reason:string;created_at:string}[]};
 export default function OrderDelivery({detail,admin,busy,perform}:{detail:Detail;admin:boolean;busy:boolean;perform:(suffix:string,body:unknown)=>Promise<boolean>}){
+ const [cause,setCause]=useState('');
  const [note,setNote]=useState(''),[checked,setChecked]=useState(false);
  const [counts,setCounts]=useState<Record<string,{received:number;sellable:number}>>({});
- async function returned(e:FormEvent){e.preventDefault();if(!checked)return;await perform('/return-received',{reason:note,items:detail.items.map(i=>({id:i.id,...(counts[i.id]??{received:0,sellable:0})}))});}
+ async function returned(e:FormEvent){e.preventDefault();if(!checked||!cause)return;await perform('/return-received',{reason:note,cause,items:detail.items.map(i=>({id:i.id,...(counts[i.id]??{received:0,sellable:0})}))});}
  const payment:Record<string,string>={unpaid:'Chưa thu COD',paid:'Đã thu COD',refund_pending:'Chờ hoàn COD',refunded:'Đã hoàn COD',legacy_unknown:'Đơn cũ: chưa có ghi nhận thu COD riêng'};
  const returnBlocksCompletion=detail.orderReturn&&detail.orderReturn.status!=='rejected';
  return <section aria-label="Giao nhận hàng">
@@ -16,7 +17,13 @@ export default function OrderDelivery({detail,admin,busy,perform}:{detail:Detail
   {detail.order.status==='returning'&&<p>Hàng đang hoàn về shop. Chỉ nhập lại kho sau khi nhận và kiểm tra hàng.</p>}
   {admin&&detail.order.status==='returning'&&<form className="account-form" onSubmit={e=>void returned(e)}><h3>Kiểm nhận hàng hoàn về</h3><fieldset disabled={busy} style={{border:0,padding:0}}>
    {detail.items.map(i=>{const c=counts[i.id]??{received:0,sellable:0};return <div key={i.id}><p>{i.product_name_snapshot} — Đã gửi: {i.quantity}</p><label>Thực nhận<input type="number" required min={0} max={i.quantity} step={1} value={c.received} onChange={e=>setCounts(v=>({...v,[i.id]:{...c,received:Number(e.target.value)}}))}/></label><label>Còn bán được<input type="number" required min={0} max={c.received} step={1} value={c.sellable} onChange={e=>setCounts(v=>({...v,[i.id]:{...c,sellable:Number(e.target.value)}}))}/></label></div>;})}
-   <label>Kết quả kiểm tra (ghi rõ hàng hỏng hoặc thiếu)<textarea required maxLength={500} value={note} onChange={e=>setNote(e.target.value)}/></label><label><input type="checkbox" required checked={checked} onChange={e=>setChecked(e.target.checked)}/> Tôi đã kiểm tra hàng thực nhận và số lượng còn bán được.</label><p>Chỉ số lượng còn bán được sẽ được cộng lại vào kho. Đơn COD chưa thu tiền không cần hoàn tiền.</p><button className="button primary" disabled={!checked||!note.trim()}>Xác nhận đã nhận hàng hoàn</button>
+   <label>Nguyên nhân hoàn hàng<select required value={cause} onChange={event=>setCause(event.target.value)}>
+    <option value="">Chọn nguyên nhân</option>
+    <option value="refused_delivery">Khách từ chối nhận hoặc nhiều lần hẹn rồi không nhận</option>
+    <option value="other">Lỗi shop, vận chuyển hoặc nguyên nhân khác</option>
+   </select></label>
+   {cause==='refused_delivery'&&<p>Kiểm nhận đơn này sẽ trừ 3 điểm uy tín của khách.</p>}
+   <label>Kết quả kiểm tra (ghi rõ hàng hỏng hoặc thiếu)<textarea required maxLength={500} value={note} onChange={e=>setNote(e.target.value)}/></label><label><input type="checkbox" required checked={checked} onChange={e=>setChecked(e.target.checked)}/> Tôi đã kiểm tra hàng thực nhận và số lượng còn bán được.</label><p>Chỉ số lượng còn bán được sẽ được cộng lại vào kho. Đơn COD chưa thu tiền không cần hoàn tiền.</p><button className="button primary" disabled={!checked||!note.trim()||!cause}>Xác nhận đã nhận hàng hoàn</button>
   </fieldset></form>}
   {detail.order.status==='returned'&&<><h3>Kết quả nhận hàng hoàn</h3><ul>{detail.items.map(i=><li key={i.id}>{i.product_name_snapshot}: nhận {i.returned_received??'chưa ghi nhận'}, nhập lại kho {i.returned_sellable??'chưa ghi nhận'}</li>)}</ul></>}
  </section>;

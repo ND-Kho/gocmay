@@ -2,7 +2,7 @@
 
 ## Chuẩn bị Supabase
 
-1. Dùng Supabase của Góc Máy với dữ liệu demo. Đối chiếu bảng `app.schema_migrations`. Với database đã được duyệt cập nhật, đặt `MIGRATION_DATABASE_URL` trong `.env` trên máy rồi chạy `npm ci` và `npm run db:migrate`. Bản này cần migration `008_recommendations`. Chỉ chạy `npm run db:seed` khi cần catalogue mẫu. Tạo hoặc dùng lại login riêng kế thừa `gocmay_api` cho backend.
+1. Dùng Supabase của Góc Máy với dữ liệu demo. Đối chiếu bảng `app.schema_migrations`. Với database đã được duyệt cập nhật, đặt `MIGRATION_DATABASE_URL` trong `.env` trên máy rồi chạy `npm ci` và `npm run db:migrate`. Bản này cần migration `010_customer_reputation`. Chỉ chạy `npm run db:seed` khi cần catalogue mẫu. Tạo hoặc dùng lại login riêng kế thừa `gocmay_api` cho backend.
 2. Sau migration `007_order_returns`, chạy nội dung [schedule_order_completion.sql](../database/cloud/schedule_order_completion.sql) trong Supabase SQL Editor. Trong **Integrations → Cron**, kiểm tra có một job `goc-may-complete-due-orders` chạy vào đầu mỗi giờ. Chạy lại file SQL sẽ cập nhật cùng job.
 3. Nếu chạy localhost trên cùng database đã bật Cron, đặt `ORDER_COMPLETION_MODE=cron` trong `.env` của bản mã này và khởi động lại. Tắt tiến trình cũ nếu vẫn chạy worker trên cùng database. Các môi trường localhost dùng database riêng có thể giữ mặc định `worker`.
 

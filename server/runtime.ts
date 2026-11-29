@@ -30,13 +30,16 @@ const readinessQuery={
   text:`WITH required_functions(signature) AS (VALUES
     ('app.search_key(text)'),
     ('app.save_product_review(uuid,uuid,uuid,integer,text)'),
+    ('app.customer_reputation(uuid,timestamptz)'),
+    ('app.restore_reputation(uuid,uuid,uuid,text)'),
+    ('app.set_customer_status(uuid,uuid,text)'),
     ('app.place_order(uuid,uuid,text,text,text,text,jsonb)'),
     ('app.transition_order(uuid,uuid,text,text,text)'),
-    ('app.customer_cancel_order(uuid,uuid,text,text)'),
-    ('app.review_order_cancellation(uuid,uuid,text,text)'),
+    ('app.customer_cancel_order(uuid,uuid,text,text,text)'),
+    ('app.review_order_cancellation(uuid,uuid,text,text,text)'),
     ('app.confirm_order_received(uuid,uuid)'),
     ('app.record_delivery_failure(uuid,uuid,uuid,text)'),
-    ('app.receive_failed_delivery(uuid,uuid,text,jsonb)'),
+    ('app.receive_failed_delivery(uuid,uuid,text,jsonb,text)'),
     ('app.request_order_return(uuid,uuid,text,text)'),
     ('app.review_order_return(uuid,uuid,text,text)'),
     ('app.inspect_order_return(uuid,uuid,text,jsonb,boolean)'),
@@ -59,7 +62,7 @@ const readinessQuery={
   AND NOT EXISTS (
     SELECT * FROM app.profiles, app.categories, app.products, app.product_images,
       app.inventory_movements, app.cart_items, app.orders, app.order_items,
-      app.order_status_history, app.order_cancellation_requests, app.order_delivery_events, app.order_return_requests
+      app.order_status_history, app.order_cancellation_requests, app.order_delivery_events, app.order_return_requests, app.customer_reputation_events
     WHERE false
   ) AS ready`,
 };

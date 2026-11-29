@@ -7,6 +7,7 @@ const line=z.object({id:z.string().uuid(),productId:z.string().uuid(),quantity:z
 const checkout=z.object({idempotencyKey:z.string().uuid(),recipientName:z.string().trim().min(1).max(100),recipientPhone:z.string().trim().regex(/^\+?[0-9]{8,15}$/),shippingAddress:z.string().trim().min(5).max(600),items:z.array(line).min(1).max(100)}).strict().refine(v=>new Set(v.items.map(i=>i.productId)).size===v.items.length&&new Set(v.items.map(i=>i.id)).size===v.items.length);
 const states=['pending','confirmed','shipping','delivered','completed','cancelled','returning','returned'] as const;
 const transition=z.object({expectedStatus:z.enum(states),status:z.enum(states),reason:z.string().trim().max(500).default('')}).strict();
+const cancelCause=z.enum(['customer_choice','other']).default('other');
 const returnNote=z.string().trim().min(1).max(500);
 const returnLines=z.array(z.object({
   id:z.string().uuid(),
@@ -50,7 +51,7 @@ export function ordersRouter(db:Sql,admin=false){
     FROM app.order_items li LEFT JOIN app.reviews r ON r.product_id=li.product_id AND r.user_id=$2
     WHERE li.order_id=$1 ORDER BY li.id`,[req.params.id,admin?null:(res.locals.profile as Profile).id]);
   const history=await db.query('SELECT from_status,to_status,reason,created_at,actor_kind FROM app.order_status_history WHERE order_id=$1 ORDER BY created_at,id',[req.params.id]);
-  const cancellation=await db.query('SELECT status,reason,created_at,decision_reason,reviewed_at FROM app.order_cancellation_requests WHERE order_id=$1',[req.params.id]);
+  const cancellation=await db.query('SELECT status,reason,created_at,decision_reason,reviewed_at,reputation_cause FROM app.order_cancellation_requests WHERE order_id=$1',[req.params.id]);
   const delivery=await db.query('SELECT id,reason,created_at FROM app.order_delivery_events WHERE order_id=$1 ORDER BY created_at,id',[req.params.id]);
   const {return_request:orderReturn,...order}=r.rows[0];
   res.json({order,items:items.rows,history:history.rows,cancellation:cancellation.rows[0]??null,deliveryEvents:delivery.rows,orderReturn});
@@ -76,13 +77,13 @@ export function ordersRouter(db:Sql,admin=false){
   res.json({saved:true});
  });
  if(!admin)router.post('/:id/cancel',async(req,res)=>{
-  const input=parse(z.object({expectedStatus:z.enum(['pending','confirmed']),reason:z.string().trim().min(1).max(500)}).strict(),req.body);
-  const result=await db.query<{outcome:string}>('SELECT app.customer_cancel_order($1,$2,$3,$4) AS outcome',[(res.locals.profile as Profile).id,req.params.id,input.expectedStatus,input.reason]);
+  const input=parse(z.object({expectedStatus:z.enum(['pending','confirmed']),reason:z.string().trim().min(1).max(500),cause:cancelCause}).strict(),req.body);
+  const result=await db.query<{outcome:string}>('SELECT app.customer_cancel_order($1,$2,$3,$4,$5) AS outcome',[(res.locals.profile as Profile).id,req.params.id,input.expectedStatus,input.reason,input.cause]);
   res.json(result.rows[0]);
  });
  if(admin)router.put('/:id/cancellation',async(req,res)=>{
-  const input=parse(z.object({decision:z.enum(['approved','rejected']),reason:z.string().trim().min(1).max(500)}).strict(),req.body);
-  await db.query('SELECT app.review_order_cancellation($1,$2,$3,$4)',[(res.locals.profile as Profile).id,req.params.id,input.decision,input.reason]);
+  const input=parse(z.object({decision:z.enum(['approved','rejected']),reason:z.string().trim().min(1).max(500),cause:cancelCause}).strict(),req.body);
+  await db.query('SELECT app.review_order_cancellation($1,$2,$3,$4,$5)',[(res.locals.profile as Profile).id,req.params.id,input.decision,input.reason,input.cause]);
   res.json({updated:true});
  });
  if(!admin)router.post('/:id/received',async(req,res)=>{
@@ -94,8 +95,8 @@ export function ordersRouter(db:Sql,admin=false){
   await db.query('SELECT app.record_delivery_failure($1,$2,$3,$4)',[(res.locals.profile as Profile).id,req.params.id,input.requestKey,input.reason]);res.json({updated:true});
  });
  if(admin)router.post('/:id/return-received',async(req,res)=>{
-  const input=parse(z.object({reason:z.string().trim().min(1).max(500),items:returnLines}).strict(),req.body);
-  await db.query('SELECT app.receive_failed_delivery($1,$2,$3,$4::jsonb)',[(res.locals.profile as Profile).id,req.params.id,input.reason,JSON.stringify(input.items)]);res.json({updated:true});
+  const input=parse(z.object({reason:z.string().trim().min(1).max(500),items:returnLines,cause:z.enum(['refused_delivery','other']).default('other')}).strict(),req.body);
+  await db.query('SELECT app.receive_failed_delivery($1,$2,$3,$4::jsonb,$5)',[(res.locals.profile as Profile).id,req.params.id,input.reason,JSON.stringify(input.items),input.cause]);res.json({updated:true});
  });
 
  if(!admin)router.post('/:id/return-request',async(req,res)=>{

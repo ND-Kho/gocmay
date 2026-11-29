@@ -9,6 +9,7 @@ import {mapProduct} from './product.js';
 import {HttpError} from './http-error.js';
 import {adminRouter} from './admin.js';
 import {cartRouter} from './cart.js';
+import {customersRouter} from './customers.js';
 import {ordersRouter} from './orders.js';
 import {recommendationsRouter} from './recommendations.js';
 
@@ -19,6 +20,11 @@ type Options = {
   authOrigin?: string;
 };
 const returnErrors:Record<string,{status:number;message:string}>={
+  ORDER_REPUTATION_BLOCKED:{status:403,message:'Điểm uy tín đã về 0. Bạn có thể xem đơn cũ và đặt đơn mới khi điểm được khôi phục.'},
+  INVALID_REPUTATION_CAUSE:{status:400,message:'Vui lòng chọn nguyên nhân hợp lệ.'},
+  REPUTATION_NOTE_REQUIRED:{status:400,message:'Vui lòng nhập lý do hoàn điểm.'},
+  CUSTOMER_NOT_FOUND:{status:404,message:'Không tìm thấy khách hàng.'},
+  REPUTATION_EVENT_NOT_FOUND:{status:404,message:'Không tìm thấy sự kiện điểm uy tín.'},
   RETURN_NOT_FOUND:{status:404,message:'Không tìm thấy yêu cầu trả hàng.'},
   RETURN_NOT_ELIGIBLE:{status:409,message:'Đơn chưa đủ điều kiện trả hàng. Cần ngày giao thành công và ghi nhận thu COD.'},
   RETURN_WINDOW_CLOSED:{status:409,message:'Đã hết thời hạn 7 ngày để gửi yêu cầu trả hàng.'},
@@ -123,6 +129,7 @@ export function createApp(options: Options) {
   };
   app.get('/api/me',authenticate,(_req,res)=>{res.set('Cache-Control','no-store');res.json({profile:res.locals.profile});});
   app.use('/api/recommendations',recommendationsRouter(options.db,authenticate));
+  app.use('/api/reputation',authenticate,customersRouter(options.db));
   app.use('/api/orders',authenticate,ordersRouter(options.db));
   app.use('/api/cart',authenticate,(_req,res,next)=>{res.set('Cache-Control','no-store');next();},cartRouter(options.db));
   app.use('/api/admin',authenticate,(_req,res,next)=>{
@@ -130,6 +137,7 @@ export function createApp(options: Options) {
     if((res.locals.profile as Profile).role!=='admin')throw new HttpError(403,'FORBIDDEN','Bạn không có quyền quản trị.');
     next();
   });
+  app.use('/api/admin/customers',customersRouter(options.db,true));
   app.use('/api/admin/orders',ordersRouter(options.db,true));
   app.use('/api/admin',adminRouter(options.db));
   app.get('/api/admin/summary',async(_req,res)=>{

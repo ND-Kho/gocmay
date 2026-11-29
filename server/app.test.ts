@@ -67,9 +67,9 @@ describe('Server authorization',()=>{
   it('only emits CORS permission for an allowed origin',async()=>{const good=await request(app).get('/api/categories').set('Origin','https://shop.example.invalid');expect(good.headers['access-control-allow-origin']).toBe('https://shop.example.invalid');const bad=await request(app).get('/api/categories').set('Origin','https://other.example.invalid');expect(bad.headers['access-control-allow-origin']).toBeUndefined();});
 });
 describe('Migration and database privileges',()=>{
-  it('creates all sixteen business tables with RLS enabled',async()=>{
+  it('creates all seventeen business tables with RLS enabled',async()=>{
     const r=await privileged(()=>database.db.query<{name:string;enabled:boolean}>("SELECT c.relname AS name,c.relrowsecurity AS enabled FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='app' AND c.relkind='r'"));
-    expect(r.rows).toHaveLength(16);expect(r.rows.every(row=>row.enabled)).toBe(true);
+    expect(r.rows).toHaveLength(17);expect(r.rows.every(row=>row.enabled)).toBe(true);
   });
   it('never grants an administrative role through signup metadata',async()=>{
     const id='10000000-0000-4000-8000-000000000004';

@@ -1,0 +1,24 @@
+.reputation-content, .reputation-panel, .reputation-search, .reputation-search label {
+  display: grid;
+  gap: 12px;
+}
+.reputation-search input, .order-action-form select {
+  font: inherit;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #a6b5ae;
+  border-radius: 6px;
+  color: inherit;
+  background: white;
+}
+.reputation-list { list-style: none; padding: 0; display: grid; gap: 8px; }
+.reputation-list li {
+  display: grid;
+  gap: 5px;
+  padding: 12px;
+  background: #f7f9f6;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.reputation-list button { justify-self: start; }

@@ -47,13 +47,13 @@ export default function Orders({token,admin=false,customer=false,initialId,onClo
  function change(status:string,reason=''){
   return updateOrder('/status','PUT',{expectedStatus:detail.order.status,status,reason});
  }
- function submitAction(reason:string){
+ function submitAction(reason:string,cause:string){
   if(!action)return;
   switch(action){
    case 'cancel':
-   case 'requestCancel': return updateOrder('/cancel','POST',{expectedStatus:detail.order.status,reason});
+   case 'requestCancel': return updateOrder('/cancel','POST',{expectedStatus:detail.order.status,reason,cause});
    case 'approved':
-   case 'rejected': return updateOrder('/cancellation','PUT',{decision:action,reason});
+   case 'rejected': return updateOrder('/cancellation','PUT',{decision:action,reason,...(action==='approved'?{cause}:{})});
    case 'failed': return updateOrder('/delivery-failure','POST',{requestKey:failureKey,reason});
    default: return change(action,reason);
   }
@@ -88,6 +88,7 @@ export default function Orders({token,admin=false,customer=false,initialId,onClo
  </div>
  {detail.cancellation&&<section aria-label="Yêu cầu hủy đơn"><h3>Yêu cầu hủy của khách</h3>
  <p>{new Date(detail.cancellation.created_at).toLocaleString('vi-VN')} — {detail.cancellation.reason}</p>
+ {admin&&detail.cancellation.reputation_cause&&<p>Nguyên nhân khách chọn — {detail.cancellation.reputation_cause==='customer_choice'?'Khách đổi ý hoặc đặt nhầm':'Lỗi shop, vận chuyển hoặc lý do khác'}</p>}
  <p><b>{({pending:'Đang chờ shop xử lý',approved:'Shop đã chấp nhận hủy',rejected:'Shop đã từ chối hủy'} as Record<string,string>)[detail.cancellation.status]}</b></p>
  {detail.cancellation.reviewed_at&&<p>{new Date(detail.cancellation.reviewed_at).toLocaleString('vi-VN')} — Lý do của shop: {detail.cancellation.decision_reason}</p>}
  {admin&&pendingCancellation&&<div className="order-controls">{actionButton('approved')}{actionButton('rejected')}</div>}
