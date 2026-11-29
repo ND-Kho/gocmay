@@ -4,13 +4,14 @@ import type { Product } from '../../shared/catalogue';
 import type { RecommendationSnapshot } from '../../shared/recommendations';
 import { ApiError } from '../api';
 import { loadRecommendations, snapshotKey } from '../recommendations';
-import Modal from './Modal';
 import { ProductArt } from './ProductArt';
 import './recommendations.css';
 
 type Props = {
   accountId: string;
   token: string;
+  visible: boolean;
+  revision: number;
   pendingViews: () => Promise<unknown>;
   onInitialLoad: (task: Promise<void>) => void;
   onSelect: (product: Product) => void;
@@ -32,13 +33,14 @@ function restoreSnapshot(key: string): RecommendationSnapshot | null {
   return null;
 }
 
-export default function Recommendations({ accountId, token, pendingViews, onInitialLoad, onSelect, formatPrice }: Props) {
-  const [open, setOpen] = useState(false);
+export default function Recommendations({
+  accountId, token, visible, revision, pendingViews, onInitialLoad, onSelect, formatPrice,
+}: Props) {
   const key = snapshotKey(accountId);
   const [snapshot, setSnapshot] = useState(() => restoreSnapshot(key));
   const current = useRef(snapshot);
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const active = useRef<AbortController | null>(null);
   const previousTabWasHidden = useRef(false);
   const needsRerank = useRef(!snapshot);
@@ -91,36 +93,27 @@ export default function Recommendations({ accountId, token, pendingViews, onInit
       active.current?.abort();
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [key]);
+  }, [key, revision, token]);
 
-  return <>
-    <button className="account-button recommendation-trigger" aria-label="Gợi ý cho bạn" onClick={() => {
-      setOpen(true);
-      if (!loading) void refresh(false);
-    }}>
-      <Sparkles size={19} /><span>Gợi ý cho bạn</span>
-    </button>
-    {open && <Modal title="Gợi ý cho bạn" onClose={() => setOpen(false)} wide>
-      <section className="recommendation-panel">
-        <h2>Gợi ý cho bạn</h2>
-        {loading && <p role="status">Đang kiểm tra gợi ý…</p>}
-        {error && <div className="recommendation-error">
-          <p role="alert">{error}</p>
-          <button className="button secondary" onClick={() => void refresh(false)}>Thử lại</button>
-        </div>}
-        {!loading && !error && !snapshot?.items.length && <p>Bạn chưa có gợi ý sản phẩm.</p>}
-        {!!snapshot?.items.length && <ul className="recommendation-grid">
-          {snapshot.items.map(product => <li key={product.id}>
-            <button className="recommendation-card" onClick={() => { setOpen(false); onSelect(product); }}>
-              <span className="recommendation-art" aria-hidden="true">
-                <ProductArt kind={product.categorySlug} color={product.color} />
-              </span>
-              <span>{product.name}</span>
-              <strong>{formatPrice(product.priceVnd)}</strong>
-            </button>
-          </li>)}
-        </ul>}
-      </section>
-    </Modal>}
-  </>;
+  if (!visible) return null;
+  return <section className="container recommendation-shelf" aria-labelledby="recommendation-heading">
+    <h2 id="recommendation-heading"><Sparkles size={23} aria-hidden="true" /> Gợi ý cho bạn</h2>
+    {loading && !snapshot && <p role="status">Đang tải gợi ý…</p>}
+    {error && <div className="recommendation-error">
+      <p role="alert">{error}</p>
+      <button className="button secondary" onClick={() => void refresh(false)}>Thử lại</button>
+    </div>}
+    {!loading && !error && !snapshot?.items.length && <p>Chưa có sản phẩm phù hợp để gợi ý.</p>}
+    {!!snapshot?.items.length && <ul className="recommendation-grid">
+      {snapshot.items.map(product => <li key={product.id}>
+        <button className="recommendation-card" onClick={() => onSelect(product)}>
+          <span className="recommendation-art" aria-hidden="true">
+            <ProductArt kind={product.categorySlug} color={product.color} />
+          </span>
+          <span>{product.name}</span>
+          <strong>{formatPrice(product.priceVnd)}</strong>
+        </button>
+      </li>)}
+    </ul>}
+  </section>;
 }

@@ -96,10 +96,6 @@ export default function App(){
       <a href="/" className="brand" aria-label="Góc Máy - Trang chủ"><span className="brand-mark">g<span>m</span></span><span>góc máy<span className="brand-dot">.</span></span></a>
       <nav className="desktop-nav" aria-label="Điều hướng chính"><button onClick={()=>chooseCategory('')} className={!category?'nav-active':''}>Khám phá</button><button onClick={()=>chooseCategory('keyboard')}>Bàn phím</button><button onClick={()=>chooseCategory('mouse')}>Chuột</button><button onClick={()=>chooseCategory('audio')}>Tai nghe</button></nav>
       <div className="header-actions">
-        {account.session&&account.profile?.role==='customer'&&
-          <Recommendations key={account.profile.id} accountId={account.profile.id} token={account.session.access_token}
-            pendingViews={()=>Promise.all(pendingViews.current)} onInitialLoad={task=>{initialRecommendations.current=task;}}
-            onSelect={selectProduct} formatPrice={money}/>}
         {account.session&&<button className="account-button" onClick={()=>{setOrderId(undefined);setOrdersOpen('mine');}}>Đơn của tôi</button>}
         {account.profile?.role==='admin'&&<button className="account-button" onClick={()=>{setOrderId(undefined);setOrdersOpen('admin');}}>Quản lý đơn</button>}
         {account.session&&<button className="account-button cart-trigger" aria-label="Giỏ hàng" onClick={()=>setCartOpen(true)}><ShoppingBag size={20}/><span>Giỏ hàng</span></button>}
@@ -114,6 +110,11 @@ export default function App(){
         <div className="hero-visual"><div className="hero-orbit"/><span className="hero-visual-label">THE EVERYDAY COLLECTION</span><DeskScene className="desk-scene"/><div className="hero-card"><span className="hero-card-dot"/><div><strong>Make room for inspiration.</strong><small>Một góc dành riêng cho bạn.</small></div></div><span className="hero-index">01 / GÓC MÁY</span></div>
       </section>
       <section className="container category-strip" aria-label="Khám phá danh mục">{categories.map(c=>{const Icon=icons[c.slug];return <button className={'category-tile '+(category===c.slug?'active':'')} onClick={()=>chooseCategory(c.slug)} key={c.id}><span className="category-icon"><Icon size={24} strokeWidth={1.5}/></span><span>{c.name}<small>{c.count} sản phẩm</small></span><ArrowUpRight className="category-arrow" size={17}/></button>;})}</section>
+      {account.session&&account.profile?.role==='customer'&&
+        <Recommendations key={account.profile.id} accountId={account.profile.id} token={account.session.access_token}
+          visible={!activeFilters&&!search.trim()&&sort==='newest'&&page===1} revision={retry}
+          pendingViews={()=>Promise.all(pendingViews.current)} onInitialLoad={task=>{initialRecommendations.current=task;}}
+          onSelect={selectProduct} formatPrice={money}/>}
       <section className="container catalogue" id="catalogue" ref={catalogueRef}>
         <div className="section-heading"><div><p className="eyebrow">TÌM MÓN ĐỒ CỦA BẠN</p><h2>{categoryName??'Khám phá sản phẩm'}<span>.</span></h2></div><p>Phù hợp với góc bàn. Hợp với chính bạn.</p></div>
         <div className="catalogue-layout"><aside className="sidebar">{filters}</aside><div className="results">
