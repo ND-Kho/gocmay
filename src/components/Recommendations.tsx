@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
-import type { Category, Product } from '../../shared/catalogue';
-import type { RecommendationItem, RecommendationSnapshot } from '../../shared/recommendations';
+import type { Product } from '../../shared/catalogue';
+import type { RecommendationSnapshot } from '../../shared/recommendations';
 import { ApiError } from '../api';
 import { loadRecommendations, snapshotKey } from '../recommendations';
 import { ProductArt } from './ProductArt';
@@ -9,7 +9,6 @@ import './recommendations.css';
 
 type Props = {
   accountId: string;
-  categories: Category[];
   token: string;
   visible: boolean;
   revision: number;
@@ -34,17 +33,8 @@ function restoreSnapshot(key: string): RecommendationSnapshot | null {
   return null;
 }
 
-function reasonLabel(product: RecommendationItem, categories: Category[]) {
-  if (product.reason === 'viewed_category') {
-    const category = categories.find(item => item.id === product.categoryId);
-    return category ? 'Vì bạn đã xem ' + category.name.toLocaleLowerCase('vi-VN') : 'Cùng danh mục bạn đã xem';
-  }
-  if (product.reason === 'store_ranking') return 'Theo xếp hạng cửa hàng';
-  return 'Từ lần gợi ý gần nhất';
-}
-
 export default function Recommendations({
-  accountId, categories, token, visible, revision, pendingViews, onInitialLoad, onSelect, formatPrice,
+  accountId, token, visible, revision, pendingViews, onInitialLoad, onSelect, formatPrice,
 }: Props) {
   const key = snapshotKey(accountId);
   const [snapshot, setSnapshot] = useState(() => restoreSnapshot(key));
@@ -122,7 +112,6 @@ export default function Recommendations({
           </span>
           <span>{product.name}</span>
           <strong>{formatPrice(product.priceVnd)}</strong>
-          {product.reason && <small className="recommendation-reason">{reasonLabel(product, categories)}</small>}
         </button>
       </li>)}
     </ul>}

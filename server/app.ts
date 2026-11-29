@@ -36,7 +36,7 @@ const returnErrors:Record<string,{status:number;message:string}>={
 const categorySlugs = ['keyboard','mouse','audio','webcam','hub'] as const;
 const querySchema = z.object({
   q: z.string().trim().max(100).optional(), category:z.enum(categorySlugs).optional(),
-  sort:z.enum(['relevance','newest','price_asc','price_desc','name']).optional(),
+  sort:z.enum(['relevance','newest','best_selling','price_asc','price_desc','name']).optional(),
   inStock:z.enum(['true','false']).optional(),
   minPrice:z.coerce.number().int().min(0).max(1_000_000_000).optional(),
   maxPrice:z.coerce.number().int().min(0).max(1_000_000_000).optional(),
@@ -92,8 +92,10 @@ export function createApp(options: Options) {
     const total=await options.db.query<{count:string}>(`SELECT count(*)::text AS count FROM app.products p JOIN app.categories c ON c.id=p.category_id WHERE ${clause}`,values);
     const sort=q.sort??(q.q?'relevance':'newest');
     const relevance=sort==='relevance'&&q.q;
+    const bestSelling=sort==='best_selling';
     const orders={newest:'p.created_at DESC,p.id',price_asc:'p.price_vnd,p.id',price_desc:'p.price_vnd DESC,p.id',name:'p.name,p.id'};
-    let orderBy=orders[sort==='relevance'?'newest':sort];
+    let orderBy=orders[sort==='relevance'||bestSelling?'newest':sort];
+    if(bestSelling) orderBy=`sales.units_sold DESC,${orders.newest}`;
     if(relevance){
       // Five baseline ratings temper single reviews. A bounded sales bonus rewards demand.
       const term='app.search_key('+arg(q.q)+')';
@@ -124,7 +126,7 @@ export function createApp(options: Options) {
       ) sales ON true`;
     const paging=`ORDER BY ${orderBy} LIMIT ${limit} OFFSET ${offset}`;
     const stats='stars.stars_average,stars.review_count,sales.units_sold';
-    const rows=await options.db.query(relevance
+    const rows=await options.db.query(relevance||bestSelling
       ?`SELECT ${projection},${stats} FROM app.products p JOIN app.categories c ON c.id=p.category_id
         ${activity} WHERE ${clause} ${paging}`
       :`SELECT p.*,${stats} FROM (

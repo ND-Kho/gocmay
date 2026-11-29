@@ -67,6 +67,10 @@ export function selectSampleProducts(query: ProductQuery) {
     if (sort === 'price_asc') return a.priceVnd - b.priceVnd || a.id.localeCompare(b.id);
     if (sort === 'price_desc') return b.priceVnd - a.priceVnd || a.id.localeCompare(b.id);
     if (sort === 'name') return a.name.localeCompare(b.name, 'vi') || a.id.localeCompare(b.id);
+    if (sort === 'best_selling') {
+      const difference = (b.recentActivity?.unitsSold ?? 0) - (a.recentActivity?.unitsSold ?? 0);
+      if (difference) return difference;
+    }
     if (sort === 'relevance' && q) {
       const difference = relevance(b) - relevance(a);
       if (difference) return difference;

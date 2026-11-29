@@ -46,7 +46,7 @@ describe('Catalogue API against PostgreSQL engine',()=>{
     expect(a.body.total).toBe(8);expect(b.body.total).toBe(8);expect(a.body.items.map((p:any)=>p.id)).toEqual(b.body.items.map((p:any)=>p.id));
   });
   it('shows rolling 30-day reviews and net delivered units without counting draft returns or older sales',async()=>{
-    const [product,empty]=sampleProducts;
+    const [empty,product]=sampleProducts;
     await privileged(async()=>{
       await database.db.query(`
         INSERT INTO app.reviews(user_id,product_id,rating,comment,created_at,updated_at) VALUES
@@ -86,6 +86,11 @@ describe('Catalogue API against PostgreSQL engine',()=>{
       .toEqual({averageStars:4.5,reviewCount:2,unitsSold:8});
     expect(body.items.find((item:{id:string})=>item.id===empty.id).recentActivity)
       .toEqual({averageStars:null,reviewCount:0,unitsSold:0});
+    const query={q:'ban phim',category:'keyboard',sort:'best_selling',limit:1};
+    const first=await request(app).get('/api/products').query(query).expect(200);
+    const second=await request(app).get('/api/products').query({...query,page:2}).expect(200);
+    expect(first.body).toMatchObject({total:8,items:[{id:product.id,recentActivity:{unitsSold:8}}]});
+    expect(second.body.items).toMatchObject([{id:empty.id,recentActivity:{unitsSold:0}}]);
   });
   it('orders relevant matches before popular substring matches and honors explicit price sort',async()=>{
     const [reviewed,oneReview,exact,substring]=sampleProducts.slice(8,12);

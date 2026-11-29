@@ -4,8 +4,6 @@
 
 **Gợi ý cho bạn** tự hiện phía trên danh sách sản phẩm trên trang chủ khi khách đăng nhập. Kệ gợi ý ẩn khi khách tìm kiếm, lọc, đổi cách sắp xếp hoặc sang trang kết quả khác. Mở chi tiết sản phẩm sẽ cập nhật lịch sử. Khi quay lại tab Góc Máy sau khi chuyển sang tab khác, hệ thống tính lại nếu lịch sử 7 ngày đã thay đổi hoặc đã sang tháng mới. Mở website ở một tab mới tạo danh sách từ lịch sử hiện có. F5 giữ thứ tự danh sách của tab. Khi làm mới gợi ý, hệ thống đọc lại tên, giá, trạng thái bán và tồn kho.
 
-Dưới mỗi thẻ, giao diện hiển thị danh mục khách đã xem hoặc ghi rằng món đến từ xếp hạng cửa hàng. Khi danh sách còn lưu nhưng lịch sử hiện tại không còn xác nhận danh mục đó, giao diện ghi đây là kết quả từ lần gợi ý gần nhất.
-
 Mỗi danh sách có tối đa 4 mẫu còn hàng, đang bán và thuộc danh mục đang hoạt động. Hệ thống ưu tiên danh mục có nhiều mẫu khác nhau đã xem, rồi đến danh mục được xem gần hơn. Trong mỗi danh mục, hệ thống loại mẫu đã xem trong 7 ngày. Khi thiếu mẫu phù hợp, hiển thị đúng số mẫu tìm được. Khách chưa có lịch sử nhận tối đa 4 mẫu trên toàn cửa hàng. Trong từng nhóm ưu tiên, hệ thống xếp tổng điểm đánh giá trước điểm phổ biến, sau đó mới xét ngày thêm mới và ID. Mỗi đánh giá từ 1 đến 5 sao đóng góp lần lượt −1, −0,5, 0, +0,5 và +1. Khi khách sửa đánh giá, chỉ mức sao hiện tại được tính.
 
 Khách vãng lai có thể xem sản phẩm. Những lượt xem hợp lệ của họ vẫn góp vào điểm phổ biến toàn cửa hàng. Lịch sử cá nhân bắt đầu khi khách mở chi tiết bằng tài khoản đăng nhập. Gợi ý, giỏ hàng và đặt COD yêu cầu đăng nhập.
@@ -31,3 +29,5 @@ Dùng cấu hình live trỏ tới Supabase thử nghiệm đã được duyệt
 Thẻ sản phẩm hiển thị điểm sao trung bình, số đánh giá và số món đã bán trong 30 ngày gần nhất. Một đánh giá thuộc kỳ theo thời điểm tạo. Nếu khách sửa đánh giá, dùng số sao hiện tại. Số món bán tính theo ngày giao thành công và trừ số lượng shop đã kiểm nhận trả. Đơn đang giao, đơn hủy và đơn giao thất bại nằm ngoài số liệu.
 
 Khi nhập từ khóa, thứ tự mặc định là **Phù hợp nhất**. Hệ thống xếp kết quả khớp tên hoặc SKU đầy đủ trước, ưu tiên tiếp kết quả khớp nguyên từ rồi đến khớp một phần. Trong mỗi nhóm, điểm xếp hạng kết hợp điểm sao và số món bán. Điểm sao được tính với trọng số tương đương năm đánh giá ở mức 3,5 sao. Doanh số đóng góp thêm tối đa 0,35 điểm. Số đánh giá, số món bán, ngày tạo và ID phân thứ tự khi bằng điểm. Khách có thể chọn sắp xếp theo giá, tên hoặc ngày thêm.
+
+Chọn **Bán chạy** để xếp sản phẩm theo số món bán trong 30 ngày, từ cao xuống thấp, trong danh sách đang lọc hoặc tìm kiếm. Nếu số bán bằng nhau, sản phẩm mới hơn đứng trước. Hệ thống sắp xếp trước khi phân trang.
