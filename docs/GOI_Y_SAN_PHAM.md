@@ -4,6 +4,8 @@
 
 **Gợi ý cho bạn** tự hiện phía trên danh sách sản phẩm trên trang chủ khi khách đăng nhập. Kệ gợi ý ẩn khi khách tìm kiếm, lọc, đổi cách sắp xếp hoặc sang trang kết quả khác. Mở chi tiết sản phẩm sẽ cập nhật lịch sử. Khi quay lại tab Góc Máy sau khi chuyển sang tab khác, hệ thống tính lại nếu lịch sử 7 ngày đã thay đổi hoặc đã sang tháng mới. Mở website ở một tab mới tạo danh sách từ lịch sử hiện có. F5 giữ thứ tự danh sách của tab. Khi làm mới gợi ý, hệ thống đọc lại tên, giá, trạng thái bán và tồn kho.
 
+Dưới mỗi thẻ, giao diện hiển thị danh mục khách đã xem hoặc ghi rằng món đến từ xếp hạng cửa hàng. Khi danh sách còn lưu nhưng lịch sử hiện tại không còn xác nhận danh mục đó, giao diện ghi đây là kết quả từ lần gợi ý gần nhất.
+
 Mỗi danh sách có tối đa 4 mẫu còn hàng, đang bán và thuộc danh mục đang hoạt động. Hệ thống ưu tiên danh mục có nhiều mẫu khác nhau đã xem, rồi đến danh mục được xem gần hơn. Trong mỗi danh mục, hệ thống loại mẫu đã xem trong 7 ngày. Khi thiếu mẫu phù hợp, hiển thị đúng số mẫu tìm được. Khách chưa có lịch sử nhận tối đa 4 mẫu trên toàn cửa hàng. Trong từng nhóm ưu tiên, hệ thống xếp tổng điểm đánh giá trước điểm phổ biến, sau đó mới xét ngày thêm mới và ID. Mỗi đánh giá từ 1 đến 5 sao đóng góp lần lượt −1, −0,5, 0, +0,5 và +1. Khi khách sửa đánh giá, chỉ mức sao hiện tại được tính.
 
 Khách vãng lai có thể xem sản phẩm. Những lượt xem hợp lệ của họ vẫn góp vào điểm phổ biến toàn cửa hàng. Lịch sử cá nhân bắt đầu khi khách mở chi tiết bằng tài khoản đăng nhập. Gợi ý, giỏ hàng và đặt COD yêu cầu đăng nhập.

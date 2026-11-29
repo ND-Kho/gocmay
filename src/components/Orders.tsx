@@ -64,8 +64,35 @@ export default function Orders({token,admin=false,customer=false,initialId,onClo
  const [reviewItem,setReviewItem]=useState<ReviewItem|null>(null);
  const [action,setAction]=useState<OrderActionName|null>(null);
  const [failureKey,setFailureKey]=useState(()=>crypto.randomUUID());
+ const [searchInput,setSearchInput]=useState('');
+ const [orderNumber,setOrderNumber]=useState('');
+ const [listLoading,setListLoading]=useState(true);
+ const [listError,setListError]=useState('');
+ const [hasNext,setHasNext]=useState(false);
  const base=admin?'/admin/orders':'/orders';
- useEffect(()=>{const controller=new AbortController();request<{items:any[]}>(base+'?page='+page,token,controller.signal).then(r=>{if(!controller.signal.aborted)setItems(r.items);}).catch(e=>{if(!controller.signal.aborted)setError(e.message);});return()=>controller.abort();},[base,token,page,reload]);
+ useEffect(()=>{
+  const controller=new AbortController();
+  const params=new URLSearchParams({page:String(page)});
+  if(admin&&orderNumber)params.set('orderNumber',orderNumber);
+  setListLoading(true);
+  setListError('');
+  request<{items:any[];hasNext:boolean}>(base+'?'+params,token,controller.signal)
+   .then(result=>{
+    if(controller.signal.aborted)return;
+    setItems(result.items);
+    setHasNext(result.hasNext);
+   })
+   .catch(error=>{if(!controller.signal.aborted)setListError(error.message);})
+   .finally(()=>{if(!controller.signal.aborted)setListLoading(false);});
+  return()=>controller.abort();
+ },[admin,base,token,page,reload,orderNumber]);
+ function searchOrders(value:string){
+  setListLoading(true);
+  setPage(1);
+  setOrderNumber(value.trim());
+  setReload(n=>n+1);
+  setError('');
+ }
  useEffect(()=>{if(!initialId)return;const c=new AbortController();request(base+'/'+initialId,token,c.signal).then(r=>{if(!c.signal.aborted)setDetail(r);}).catch(e=>{if(!c.signal.aborted)setError(e.message);});return()=>c.abort();},[base,token,initialId]);
  async function open(id:string){if(busy)return;setBusy(true);setError('');try{setDetail(await request(base+'/'+id,token));setAction(null);setFailureKey(crypto.randomUUID());}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
  async function updateOrder(suffix:string,method:'POST'|'PUT',body:unknown){
@@ -136,6 +163,32 @@ export default function Orders({token,admin=false,customer=false,initialId,onClo
  <OrderDelivery key={detail.order.id} detail={detail} admin={admin} busy={busy} perform={delivery}/>
  <OrderReturn key={'return:'+detail.order.id} detail={detail} admin={admin} busy={busy} perform={delivery}/>
  <h3>Lịch sử</h3><ul>{detail.history.map((h:any,i:number)=><li key={i}>{new Date(h.created_at).toLocaleString('vi-VN')} — {labels[h.to_status]} {h.actor_kind&&'· '+({customer:'Khách hàng',admin:'Admin cửa hàng',system:'Hệ thống'} as Record<string,string>)[h.actor_kind]} {h.reason&&'· '+h.reason}</li>)}</ul><button disabled={busy} className="button secondary" onClick={()=>void open(detail.order.id)}>Tải lại đơn</button><button disabled={busy} className="button plain" onClick={()=>{setDetail(null);setError('');setReload(n=>n+1);}}>Về danh sách</button>
- </>:<><button className="button secondary" onClick={()=>setReload(n=>n+1)}>Tải lại</button>{items.map(o=><div key={o.id} style={{padding:'16px 0',borderBottom:'1px solid #ddd'}}><b>{o.order_number}</b><p>{labels[o.status]} · {money(o.total_vnd)}</p>{o.cancellation_status==='pending'&&<p className="cart-warning">Có yêu cầu hủy đang chờ xử lý</p>}{o.return_status&&<p>{o.payment_status==='refunded'?'Đã hoàn COD':o.payment_status==='refund_pending'?'Chờ hoàn COD':returnLabels[o.return_status as keyof typeof returnLabels]}</p>}<button className="button secondary" disabled={busy} onClick={()=>void open(o.id)}>Xem chi tiết</button></div>)}{!items.length&&<p>Chưa có đơn hàng ở trang này.</p>}<div className="admin-actions"><button disabled={page===1} onClick={()=>setPage(p=>p-1)}>Trang trước</button><span>Trang {page}</span><button disabled={items.length<20} onClick={()=>setPage(p=>p+1)}>Trang sau</button></div></>}
+ </>:<>
+ {admin&&<form className="order-search" onSubmit={event=>{event.preventDefault();searchOrders(searchInput);}}>
+   <label>Mã đơn hàng<input type="search" maxLength={64} value={searchInput}
+     placeholder="Nhập mã đơn" onChange={event=>setSearchInput(event.target.value)}/></label>
+   <button className="button primary" disabled={busy||listLoading}>Tìm đơn</button>
+   {(searchInput||orderNumber)&&<button type="button" className="button plain" disabled={busy||listLoading}
+     onClick={()=>{setSearchInput('');searchOrders('');}}>Xóa bộ lọc</button>}
+ </form>}
+ <button className="button secondary" disabled={busy||listLoading} onClick={()=>setReload(n=>n+1)}>Tải lại</button>
+ {listLoading&&<p role="status">Đang tải đơn hàng…</p>}
+ {listError&&<p className="error" role="alert">{listError}</p>}
+ {!listLoading&&!listError&&<>
+  {items.map(o=><div key={o.id} className="order-list-row">
+    <b>{o.order_number}</b><p>{labels[o.status]} · {money(o.total_vnd)}</p>
+    {o.cancellation_status==='pending'&&<p className="cart-warning">Có yêu cầu hủy đang chờ xử lý</p>}
+    {o.return_status&&<p>{o.payment_status==='refunded'?'Đã hoàn COD':o.payment_status==='refund_pending'?'Chờ hoàn COD':returnLabels[o.return_status as keyof typeof returnLabels]}</p>}
+    <button className="button secondary" disabled={busy} onClick={()=>void open(o.id)}>Xem chi tiết</button>
+  </div>)}
+  {!items.length&&<p>{orderNumber?'Không tìm thấy đơn có mã này.':'Chưa có đơn hàng ở trang này.'}</p>}
+  {(page>1||hasNext)&&<div className="order-controls">
+    <button className="button secondary" disabled={busy||page===1} onClick={()=>setPage(p=>p-1)}>Trang trước</button>
+    <span>Trang {page}</span>
+    <button className="button secondary" disabled={busy||!hasNext} onClick={()=>setPage(p=>p+1)}>Trang sau</button>
+  </div>}
+ </>}
+ </>}
+
  </>}</div></Modal>;
 }

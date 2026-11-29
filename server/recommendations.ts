@@ -1,9 +1,12 @@
+import { createHash } from 'node:crypto';
 import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 import { HttpError } from './http-error.js';
 import { mapProduct } from './product.js';
 import type { Profile, Sql } from './types.js';
 import type { RecommendationSnapshot } from '../shared/recommendations.js';
+
+const emptyHistory = createHash('md5').update('').digest('hex');
 
 const viewSchema = z.object({
   slug: z.string().regex(/^[a-z0-9-]{1,100}$/),
@@ -59,7 +62,12 @@ export function recommendationsRouter(db: Sql, authenticate: RequestHandler) {
     const result: RecommendationSnapshot = {
       month: row.ranking_month,
       history: row.history_revision,
-      items: row.products.map(mapProduct),
+      items: row.products.map(product => ({
+        ...mapProduct(product),
+        // A snapshot without history can retain its order even after a new view.
+        reason: row.history_revision === emptyHistory ? 'store_ranking'
+          : typeof product.views === 'number' && product.views > 0 ? 'viewed_category' : 'saved_ranking',
+      })),
     };
     res.json(result);
   });

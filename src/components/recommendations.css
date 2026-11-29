@@ -73,3 +73,9 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.recommendation-reason {
+  color: #53645b;
+  font-size: 12px;
+  line-height: 1.45;
+}

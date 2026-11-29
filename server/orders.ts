@@ -22,12 +22,24 @@ const returnPhoto=z.string().trim().max(2048).url().refine(value=>{
 function parse<S extends z.ZodTypeAny>(s:S,v:unknown):z.output<S>{const r=s.safeParse(v);if(!r.success)throw new HttpError(400,'INVALID_INPUT','Thông tin đơn hàng không hợp lệ. Kiểm tra số điện thoại, địa chỉ và giỏ hàng.');return r.data;}
 export function ordersRouter(db:Sql,admin=false){
  const router=Router();
+ const listQuery=z.object({
+  page:z.coerce.number().int().min(1).max(10000).default(1),
+  orderNumber:z.string().trim().min(1).max(64).regex(/^[a-z0-9-]+$/i).optional(),
+ }).strict().refine(query=>admin||query.orderNumber===undefined);
  router.use((_req,res,next)=>{res.set('Cache-Control','no-store');next();});
  router.get('/',async(req,res)=>{
-  const {page}=parse(z.object({page:z.coerce.number().int().min(1).max(10000).default(1)}).strict(),req.query);
+  const query=listQuery.safeParse(req.query);
+  if(!query.success)throw new HttpError(400,'INVALID_ORDER_FILTER','Mã đơn hàng hoặc số trang không hợp lệ.');
+  const {page,orderNumber}=query.data;
   const uid=(res.locals.profile as Profile).id;
-  const r=await db.query(`SELECT id,order_number,status,total_vnd,created_at, (SELECT status FROM app.order_cancellation_requests c WHERE c.order_id=app.orders.id) AS cancellation_status, payment_status, (SELECT status FROM app.order_return_requests r WHERE r.order_id=app.orders.id) AS return_status FROM app.orders ${admin?'':'WHERE user_id=$1'} ORDER BY created_at DESC,id LIMIT 20 OFFSET $${admin?1:2}`,admin?[(page-1)*20]:[uid,(page-1)*20]);
-  res.json({items:r.rows,page});
+  const {rows}=await db.query(`SELECT o.id,o.order_number,o.status,o.total_vnd,o.created_at,
+    c.status AS cancellation_status,o.payment_status,r.status AS return_status
+    FROM app.orders o LEFT JOIN app.order_cancellation_requests c ON c.order_id=o.id
+    LEFT JOIN app.order_return_requests r ON r.order_id=o.id
+    WHERE ($1::uuid IS NULL OR o.user_id=$1) AND ($2::text IS NULL OR o.order_number=$2)
+    ORDER BY o.created_at DESC,o.id LIMIT 21 OFFSET $3`,
+    [admin?null:uid,orderNumber?.toUpperCase()??null,(page-1)*20]);
+  res.json({items:rows.slice(0,20),page,hasNext:rows.length>20});
  });
  router.param('id',(_req,_res,next,id)=>{parse(z.string().uuid(),id);next();});
  router.get('/:id',async(req,res)=>{

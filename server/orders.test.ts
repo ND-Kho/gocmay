@@ -27,6 +27,19 @@ it('creates one COD order for repeated concurrent requests and debits stock once
 });
 it('rejects altered reuse and forged fields',async()=>{await place({...body,recipientName:'Khác'}).expect(409);await place({...body,user_id:ids.b}).expect(400);});
 it('isolates orders and protects administration',async()=>{await auth(request(app).get('/api/orders/'+order),'b').expect(404);expect((await auth(request(app).get('/api/orders'),'b').expect(200)).body.items).toHaveLength(0);await change(order,'pending','confirmed','a').expect(403);await request(app).post('/api/orders').send(body).expect(401);});
+it('finds one exact order code for admins and keeps customer list scope',async()=>{
+ const {body:{order:detail}}=await auth(request(app).get('/api/orders/'+order)).expect(200);
+ const orderNumber=detail.order_number as string;
+ const list=()=>auth(request(app).get('/api/admin/orders'),'admin');
+ const match=await list().query({orderNumber:' '+orderNumber.toLowerCase()+' '}).expect(200);
+ expect(match.body.items.map((item:{id:string})=>item.id)).toEqual([order]);
+ expect(match.body.hasNext).toBe(false);
+ expect((await list().query({orderNumber:orderNumber.slice(0,-1)}).expect(200)).body.items).toEqual([]);
+ await list().query({orderNumber:'%_'}).expect(400);
+ await auth(request(app).get('/api/admin/orders'),'a').query({orderNumber}).expect(403);
+ await auth(request(app).get('/api/orders'),'b').query({orderNumber}).expect(400);
+ expect((await auth(request(app).get('/api/orders'),'b').expect(200)).body.items).toEqual([]);
+});
 it('validates transitions and restores cancelled inventory only once',async()=>{const before=await stock();await change(order,'pending','completed').expect(409);await change(order,'pending','confirmed').expect(200);await change(order,'pending','cancelled').expect(409);await change(order,'confirmed','cancelled').expect(200);await change(order,'confirmed','cancelled').expect(200);expect(await stock()).toBe(before+1);const r=await db.adapter.query<any>("SELECT count(*) FROM app.inventory_movements WHERE kind='cancel_restore'");expect(Number(r.rows[0].count)).toBe(1);});
 it('rejects changed price without losing cart or stock',async()=>{const b=await payload();const before=await stock();await owner(()=>db.db.query('UPDATE app.products SET price_vnd=price_vnd+1 WHERE id=$1',[p.id]));const r=await place(b).expect(409);expect(r.body.error.code).toBe('PRICE_CHANGED');expect(await stock()).toBe(before);expect((await auth(request(app).get('/api/cart')).expect(200)).body.items).toHaveLength(1);await owner(()=>db.db.query('UPDATE app.products SET price_vnd=$2 WHERE id=$1',[p.id,p.priceVnd]));});
 it('rejects stale quantity and unavailable products',async()=>{const c=(await auth(request(app).get('/api/cart')).expect(200)).body.items[0];const b={...body,idempotencyKey:randomUUID(),items:[{id:c.id,productId:c.productId,quantity:c.quantity,version:c.version,unitPriceVnd:c.unitPriceVnd}]};await auth(request(app).put('/api/cart/items/'+c.id)).send({quantity:2,version:c.version}).expect(200);expect((await place(b).expect(409)).body.error.code).toBe('CART_CHANGED');await owner(()=>db.db.query('UPDATE app.products SET stock_quantity=0 WHERE id=$1',[p.id]));expect((await place(b).expect(409)).body.error.code).toBe('PRODUCT_UNAVAILABLE');await owner(()=>db.db.query('UPDATE app.products SET stock_quantity=$2 WHERE id=$1',[p.id,p.stockQuantity]));});

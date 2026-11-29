@@ -6,7 +6,7 @@ import { createPreviewDatabase } from './database.js';
 import { sampleProducts } from '../shared/catalogue.js';
 import type { RecommendationSnapshot } from '../shared/recommendations.js';
 
-const ids = { viewer: randomUUID(), buyer: randomUUID(), admin: randomUUID() };
+const ids = { viewer: randomUUID(), buyer: randomUUID(), admin: randomUUID(), keyboardDemo: randomUUID(), mouseDemo: randomUUID(), freshDemo: randomUUID() };
 const [seen, newest, leader, , , , older] = sampleProducts;
 let db: Awaited<ReturnType<typeof createPreviewDatabase>>;
 let app: ReturnType<typeof createApp>;
@@ -188,4 +188,27 @@ it('uses 00:00 in Vietnam and gives a current view more weight than three views 
   const refreshed = await snapshot({ ...after, month: after.month - 1 });
   expect(refreshed.items.findIndex(item => item.id === next.id)).toBe(2);
   expect(refreshed.items.findIndex(item => item.id === older.id)).toBe(3);
+});
+
+it('explains distinct recommendations for two viewing histories and a new customer', async () => {
+  const listFor = async (actor: keyof typeof ids) => {
+    const { body } = await request(app).post('/api/recommendations/personal')
+      .set('Authorization', 'Bearer ' + actor).send({ recalculate: true }).expect(200);
+    return (body as RecommendationSnapshot).items;
+  };
+  const keyboard = sampleProducts.filter(product => product.categorySlug === 'keyboard').slice(0, 2);
+  const mouse = sampleProducts.filter(product => product.categorySlug === 'mouse').slice(0, 2);
+  for (const product of keyboard) await view(product.slug, randomUUID(), 'keyboardDemo').expect(200);
+  for (const product of mouse) await view(product.slug, randomUUID(), 'mouseDemo').expect(200);
+
+  for (const [actor, viewed] of [['keyboardDemo', keyboard], ['mouseDemo', mouse]] as const) {
+    const items = await listFor(actor);
+    expect(items).toHaveLength(4);
+    expect(items.every(product => product.reason === 'viewed_category'
+      && product.categorySlug === viewed[0].categorySlug
+      && !viewed.some(seen => seen.id === product.id))).toBe(true);
+  }
+  const fresh = await listFor('freshDemo');
+  expect(fresh).toHaveLength(4);
+  expect(fresh.every(product => product.reason === 'store_ranking')).toBe(true);
 });

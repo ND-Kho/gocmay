@@ -111,7 +111,7 @@ export default function App(){
       </section>
       <section className="container category-strip" aria-label="Khám phá danh mục">{categories.map(c=>{const Icon=icons[c.slug];return <button className={'category-tile '+(category===c.slug?'active':'')} onClick={()=>chooseCategory(c.slug)} key={c.id}><span className="category-icon"><Icon size={24} strokeWidth={1.5}/></span><span>{c.name}<small>{c.count} sản phẩm</small></span><ArrowUpRight className="category-arrow" size={17}/></button>;})}</section>
       {account.session&&account.profile?.role==='customer'&&
-        <Recommendations key={account.profile.id} accountId={account.profile.id} token={account.session.access_token}
+        <Recommendations key={account.profile.id} accountId={account.profile.id} categories={categories} token={account.session.access_token}
           visible={!activeFilters&&!search.trim()&&sort==='newest'&&page===1} revision={retry}
           pendingViews={()=>Promise.all(pendingViews.current)} onInitialLoad={task=>{initialRecommendations.current=task;}}
           onSelect={selectProduct} formatPrice={money}/>}
