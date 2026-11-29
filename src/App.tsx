@@ -92,7 +92,7 @@ export default function App(){
   return <>
     <a href="#catalogue" className="skip-link">Đến danh sách sản phẩm</a>
     <div className="topbar"><div className="container"><span><span className="tiny-dot"/> {preview?'Bản xem thử · Sản phẩm và giá là dữ liệu mẫu':'Phụ kiện cho góc làm việc của bạn'}</span><span className="topbar-right">Một góc nhỏ, nhiều cảm hứng <ArrowUpRight size={13}/></span></div></div>
-    <header className="header"><div className="container header-inner">
+    <header className="header"><div className={'container header-inner'+(account.session?' header-signed-in':'')}>
       <a href="/" className="brand" aria-label="Góc Máy - Trang chủ"><span className="brand-mark">g<span>m</span></span><span>góc máy<span className="brand-dot">.</span></span></a>
       <nav className="desktop-nav" aria-label="Điều hướng chính"><button onClick={()=>chooseCategory('')} className={!category?'nav-active':''}>Khám phá</button><button onClick={()=>chooseCategory('keyboard')}>Bàn phím</button><button onClick={()=>chooseCategory('mouse')}>Chuột</button><button onClick={()=>chooseCategory('audio')}>Tai nghe</button></nav>
       <div className="header-actions">
