@@ -126,7 +126,7 @@ describe('Catalogue API against PostgreSQL engine',()=>{
     const reviews='/api/products/keyboard-k68-night/reviews';
     const sample=await request(demoApp).get(reviews+'?demo=true').expect(200);
     expect(sample.body).toMatchObject({demo:true,count:9});
-    expect(sample.body.items.every((review:any)=>review.display_name.startsWith('Khách mẫu'))).toBe(true);
+    expect(sample.body.items.every((review:any)=>review.display_name.startsWith('Khách hàng '))).toBe(true);
     const actual=await request(demoApp).get(reviews+'?demo=false').expect(200);
     expect(actual.body).toMatchObject({count:0,items:[]});
     const disabled=await request(app).get(route).expect(200);

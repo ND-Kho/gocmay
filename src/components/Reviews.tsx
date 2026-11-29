@@ -36,7 +36,6 @@ export function ReviewForm({item, busy, onBack, onSave}: {
 type PublicReviews = {
   average: number | null;
   count: number;
-  demo?: boolean;
   items: {id:string; display_name:string; rating:number; comment:string; updated_at:string}[];
 };
 export function ProductReviews({slug,demo}: {slug:string;demo:boolean}) {
@@ -56,11 +55,10 @@ export function ProductReviews({slug,demo}: {slug:string;demo:boolean}) {
   },[slug,page,attempt,demo]);
   return <section className="product-reviews" aria-label="Đánh giá sản phẩm">
     <h3>Đánh giá sản phẩm</h3>
-    {data?.demo && <p className="muted">Đánh giá mẫu dùng để minh họa.</p>}
     {error && <p role="alert">{error} <button onClick={() => retry(n => n+1)}>Thử lại</button></p>}
     {!error && !data && <p role="status">Đang tải đánh giá…</p>}
     {data && <>{data.count ? <p><strong>{data.average?.toLocaleString('vi-VN')}/5 ★</strong> · {data.count} đánh giá</p> : <p>Chưa có đánh giá cho sản phẩm này.</p>}
-      {data.items.map(review => <article key={review.id}><strong>{review.display_name}</strong> · {review.rating}/5 ★{data.demo?' · Đánh giá mẫu':''}
+      {data.items.map(review => <article key={review.id}><strong>{review.display_name}</strong> · {review.rating}/5 ★
         <p>{review.comment}</p></article>)}
       {(page>1 || data.count>10) && <div className="order-controls">
         <button disabled={page===1} onClick={() => setPage(n=>n-1)}>Trang trước</button>

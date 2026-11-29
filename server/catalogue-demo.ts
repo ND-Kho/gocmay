@@ -27,7 +27,7 @@ const demoCatalogue = sampleProducts.map((product,index)=>{
     const rating=seed%13===0?1:seed%11===0?2:seed%7===0?3:seed%4===0?4:5;
     reviews.push({
       id:`demo-${product.id}-${buyer}`,
-      display_name:`Khách mẫu ${buyer}`,
+      display_name:`Khách hàng ${String(buyer).padStart(2,'0')}`,
       rating,
       comment:reviewNotes[rating]??lowRatingNotes[product.categorySlug],
       daysAgo:(number*2+buyer)%27+1,
