@@ -1,23 +1,63 @@
 import {useEffect,useState,type FormEvent} from 'react';
-import {request} from '../api';
+import {ApiError,request} from '../api';
 import Modal from './Modal';
 import OrderAction, {actionLabel, type OrderActionName} from './OrderAction';
 import './orders.css';
 import {ReviewForm,type ReviewItem} from './Reviews';
 import OrderDelivery from './OrderDelivery';
 import OrderReturn,{returnLabels} from './OrderReturn';
-import type {Cart} from '../../shared/cart';
+import type {CartItem} from '../../shared/cart';
 const money=(n:number|string)=>Number(n).toLocaleString('vi-VN')+'đ';
 const labels:Record<string,string>={pending:'Chờ xác nhận',confirmed:'Đang chuẩn bị hàng',shipping:'Đang giao',delivered:'Đã giao',returning:'Đang hoàn về',returned:'Đã hoàn về',completed:'Hoàn tất',cancelled:'Đã hủy'};
-export function Checkout({cart,token,onPlaced,disabled,onBusy}:{cart:Cart;token:string;onPlaced:(id:string)=>void;disabled:boolean;onBusy:(busy:boolean)=>void}){
- const [name,setName]=useState(''),[phone,setPhone]=useState(''),[address,setAddress]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+export function Checkout({items,subtotal,token,onPlaced,disabled,onBusy,onBack,onCartChanged}:{
+ items:CartItem[];subtotal:number;token:string;onPlaced:(id:string)=>void;disabled:boolean;
+ onBusy:(busy:boolean)=>void;onBack:()=>void;onCartChanged:(message:string)=>void;
+}){
+ const [name,setName]=useState(''),[phone,setPhone]=useState(''),[address,setAddress]=useState('');
+ const [busy,setBusy]=useState(false),[error,setError]=useState('');
  const [key]=useState(()=>crypto.randomUUID());
- async function submit(e:FormEvent){e.preventDefault();if(busy||disabled)return;setBusy(true);onBusy(true);setError('');try{
-  const r=await request<{id:string}>('/orders',token,undefined,{method:'POST',body:{idempotencyKey:key,recipientName:name,recipientPhone:phone,shippingAddress:address,items:cart.items.map(({id,productId,quantity,version,unitPriceVnd})=>({id,productId,quantity,version,unitPriceVnd}))}});onPlaced(r.id);
- }catch(e){setError((e as Error).message);}finally{setBusy(false);onBusy(false);}}
- return <form className="account-form" onSubmit={submit}><h3>Đặt hàng COD</h3><p>Phí giao hàng: <b>30.000đ</b> · Tổng thanh toán: <b>{money(cart.subtotalVnd+30000)}</b></p>
- <fieldset disabled={busy||disabled} style={{border:0,padding:0}}><label>Tên người nhận<input required maxLength={100} value={name} onChange={e=>setName(e.target.value)} autoComplete="name"/></label><label>Số điện thoại<input required type="tel" pattern="\+?[0-9]{8,15}" value={phone} onChange={e=>setPhone(e.target.value)} autoComplete="tel"/></label><label>Địa chỉ nhận hàng<input required minLength={5} maxLength={600} value={address} onChange={e=>setAddress(e.target.value)} autoComplete="street-address"/></label>
- {error&&<p role="alert" className="error">{error}</p>}<p>Thanh toán khi nhận hàng. Nếu giá hoặc tồn kho thay đổi, đơn sẽ chưa được tạo; hãy tải lại giỏ và kiểm tra.</p><button className="button primary" disabled={cart.hasUnavailableItems||!cart.items.length}>{busy?'Đang tạo đơn…':'Xác nhận đặt hàng'}</button></fieldset></form>;
+ async function submit(event:FormEvent){
+  event.preventDefault();
+  if(busy||disabled)return;
+  setBusy(true);
+  onBusy(true);
+  setError('');
+  try{
+   const result=await request<{id:string}>('/orders',token,undefined,{method:'POST',body:{
+    idempotencyKey:key,recipientName:name,recipientPhone:phone,shippingAddress:address,
+    items:items.map(({id,productId,quantity,version,unitPriceVnd})=>({id,productId,quantity,version,unitPriceVnd})),
+   }});
+   onPlaced(result.id);
+  }catch(error){
+   if(error instanceof ApiError&&['PRICE_CHANGED','CART_CHANGED','PRODUCT_UNAVAILABLE','ORDER_REPUTATION_BLOCKED'].includes(error.code)){
+    onCartChanged(error.message);
+   }else setError((error as Error).message);
+  }finally{
+   setBusy(false);
+   onBusy(false);
+  }
+ }
+ return <form className="account-form cart-checkout" onSubmit={submit}>
+  <h2>Đặt hàng COD</h2>
+  <ul className="checkout-items">{items.map(item=><li key={item.id}>
+   <span>{item.name} × {item.quantity}</span><strong>{money(item.lineTotalVnd)}</strong>
+  </li>)}</ul>
+  <div className="checkout-totals">
+   <p><span>Tạm tính</span><strong>{money(subtotal)}</strong></p>
+   <p><span>Phí giao hàng</span><strong>30.000đ</strong></p>
+   <p><span>Tổng thanh toán khi nhận hàng</span><strong>{money(subtotal+30000)}</strong></p>
+  </div>
+  <fieldset disabled={busy||disabled}>
+   <label>Tên người nhận<input required maxLength={100} value={name} onChange={e=>setName(e.target.value)} autoComplete="name"/></label>
+   <label>Số điện thoại<input required type="tel" pattern="\+?[0-9]{8,15}" value={phone} onChange={e=>setPhone(e.target.value)} autoComplete="tel"/></label>
+   <label>Địa chỉ nhận hàng<input required minLength={5} maxLength={600} value={address} onChange={e=>setAddress(e.target.value)} autoComplete="street-address"/></label>
+  </fieldset>
+  {error&&<p role="alert" className="error">{error}</p>}
+  <div className="order-controls">
+   <button type="button" className="button secondary" disabled={busy} onClick={onBack}>Quay lại giỏ hàng</button>
+   <button className="button primary" disabled={busy||disabled}>{busy?'Đang tạo đơn…':'Xác nhận đặt hàng'}</button>
+  </div>
+ </form>;
 }
 export default function Orders({token,admin=false,customer=false,initialId,onClose}:{token:string;admin?:boolean;customer?:boolean;initialId?:string;onClose:()=>void}){
  const [items,setItems]=useState<any[]>([]),[detail,setDetail]=useState<any>(null),[page,setPage]=useState(1),[reload,setReload]=useState(0),[error,setError]=useState(''),[busy,setBusy]=useState(false);

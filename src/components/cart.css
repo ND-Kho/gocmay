@@ -1,1 +1,16 @@
 .cart-panel h2{margin-bottom:20px}.cart-panel>p{margin:16px 0}.cart-row{display:grid;grid-template-columns:110px 1fr auto;gap:18px;padding:22px 0;border-bottom:1px solid #dfe5dc;align-items:start}.cart-art{background:#f1f3ec;border-radius:10px;height:110px;overflow:hidden}.cart-art svg{width:100%;height:100%}.cart-info h3{font-size:16px;line-height:1.5;margin:0 0 8px}.cart-info p{margin:6px 0}.cart-info small{color:#637367}.cart-quantity,.add-cart-form{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-top:16px}.cart-quantity label,.add-cart-form label{display:flex;flex-direction:column;gap:6px;font-size:13px}.cart-quantity input,.add-cart-form input{width:84px;padding:10px;border:1px solid #b8c5b5;border-radius:5px;font:inherit;background:#fff}.cart-quantity input:focus,.add-cart-form input:focus{outline:2px solid #557c67;outline-offset:2px}.cart-quantity .button{padding:10px 14px;min-height:40px}.cart-summary{display:flex;justify-content:space-between;gap:15px;margin:24px 0;font-size:18px}.cart-warning{color:#994021;font-size:13px;line-height:1.5}.cart-line-total{white-space:nowrap;font-size:15px}.cart-empty{padding:32px 0}.add-cart-form{margin-bottom:16px}.add-cart-form .error{flex-basis:100%}.cart-panel button:disabled,.add-cart-form button:disabled{opacity:.5;cursor:not-allowed}.cart-trigger{position:relative}@media(max-width:640px){.cart-row{grid-template-columns:70px 1fr;gap:12px}.cart-art{height:70px}.cart-line-total{grid-column:2}.cart-summary{font-size:16px}.cart-panel h2{font-size:27px}.cart-trigger span{display:none}}
+
+.cart-select,.cart-stepper,.cart-added{display:flex;align-items:center;gap:8px}
+.cart-select{width:fit-content;margin-top:8px;cursor:pointer}
+.cart-select input{width:18px;height:18px;accent-color:var(--green)}
+.cart-quantity{align-items:center;margin-top:10px}
+.cart-stepper span{min-width:2ch;text-align:center;font-variant-numeric:tabular-nums}
+.cart-added{flex-basis:100%;flex-wrap:wrap;color:var(--green)}
+.cart-checkout{gap:14px}
+.cart-checkout fieldset{display:grid;gap:10px;margin:0;padding:0;border:0;min-width:0}
+.checkout-items{list-style:none;padding:0;margin:0}
+.checkout-items li,.checkout-totals p{display:flex;justify-content:space-between;gap:12px}
+.checkout-items li{padding:10px 0;border-bottom:1px solid #dfe5dc}
+.checkout-items strong,.checkout-totals strong{white-space:nowrap}
+.checkout-totals p{margin:6px 0}
+.cart-checkout .order-controls{display:flex;gap:8px;flex-wrap:wrap}

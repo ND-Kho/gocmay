@@ -16,7 +16,7 @@ npm run dev
 
 Trên bản đã chạy 002, kết quả mong đợi: `Migration 003_cart applied.`. Không cần seed lại. Migration không đổi role tài khoản, giá/tồn sản phẩm; thêm quyền cho API và cột version của dòng giỏ.
 
-F5 trình duyệt. Mở chi tiết sản phẩm → chọn số lượng → Thêm vào giỏ. Có nút Giỏ hàng ở đầu trang. Chế độ preview vẫn không có giỏ; giữ APP_MODE=live và VITE_DATA_MODE=live như cấu hình hiện tại.
+F5 trình duyệt. Mở chi tiết sản phẩm → chọn số lượng → Thêm vào giỏ. Bấm **Xem giỏ hàng** sau thông báo thêm thành công hoặc mở **Giỏ hàng** ở đầu trang. Tích các món muốn mua và bấm **Mua hàng** để mở bước đặt COD. Chế độ preview vẫn không có giỏ; giữ APP_MODE=live và VITE_DATA_MODE=live như cấu hình hiện tại.
 
 ## Quy tắc
 
@@ -27,8 +27,8 @@ F5 trình duyệt. Mở chi tiết sản phẩm → chọn số lượng → Th�
 - Backend xác định chủ giỏ qua token và hồ sơ trong DB. Client không gửi user_id hoặc giá; nếu cố gửi trường không được phép, API trả 400.
 - Giá trong giỏ lấy từ database khi tải. Nếu admin đổi giá thì tải lại giỏ để thấy giá mới. Giá chưa được cố định như giá chốt đơn.
 - Sản phẩm bị ẩn/ngừng bán hoặc thiếu tồn vẫn hiện trong giỏ kèm thông báo để người dùng sửa/xóa; không tự xóa mất lựa chọn.
-- Tạm tính chỉ tính các dòng đang bán và đủ số lượng. Dòng không đủ điều kiện được ghi chú và loại khỏi tổng, không tự giảm số lượng.
-- Thêm vào giỏ không giữ/trừ tồn kho. Khách khác vẫn có thể mua; bước đặt hàng sau này phải kiểm tra và xử lý giao dịch tồn kho riêng.
+- Tạm tính chỉ cộng các dòng đang bán, đủ số lượng và được tích chọn. Nút tăng hoặc giảm số lượng cập nhật thành tiền ngay. Dòng không đủ điều kiện được ghi chú và loại khỏi tổng, không tự giảm số lượng.
+- Tồn kho được giữ khi khách xác nhận đặt đơn. Hệ thống kiểm tra lại giá, số lượng và tồn kho trước bước đặt COD và khi tạo đơn. Các món chưa chọn vẫn nằm trong giỏ.
 - Mỗi dòng có version. Hai tab cùng cập nhật/xóa một dòng: bản cũ trả 409 và cần Tải lại giỏ. Hai yêu cầu thêm sản phẩm được cộng theo số lượng hiện có bằng UPSERT.
 - Không tự lặp lại yêu cầu ghi khi mạng lỗi. Nếu không rõ lần thêm đã thành công chưa, mở/tải lại giỏ kiểm tra trước khi thêm lần nữa.
 - Giỏ lưu ở database, giữ lại qua F5/đăng xuất/khởi động lại localhost. Khi đổi tài khoản, giao diện giỏ được khởi tạo riêng để không hiện dữ liệu tài khoản cũ.
@@ -72,4 +72,4 @@ Build/typecheck đạt; 100 kiểm thử hiện tại đạt trên PGlite/API, b
 
 Danh tính Supabase được mô phỏng chỉ trong test. Chưa chạy migration 003 hoặc kiểm tra giao diện giỏ trực tiếp với Supabase thật của cậu. Kiểm tra đồng thời bằng PGlite không phải bài kiểm tra tải nhiều kết nối Postgres cloud.
 
-Bản sửa Account.tsx giữ form khi chuyển tab không bị thay lại trong gói này. Chưa có đặt hàng/thanh toán/giữ tồn; đó là bước tiếp theo.
+Khách có thể quay lại giỏ từ bước đặt COD để đổi các món được chọn.
