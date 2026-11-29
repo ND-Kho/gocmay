@@ -31,3 +31,7 @@ Thẻ sản phẩm hiển thị điểm sao trung bình, số đánh giá và s�
 Khi nhập từ khóa, thứ tự mặc định là **Phù hợp nhất**. Hệ thống xếp kết quả khớp tên hoặc SKU đầy đủ trước, ưu tiên tiếp kết quả khớp nguyên từ rồi đến khớp một phần. Trong mỗi nhóm, điểm xếp hạng kết hợp điểm sao và số món bán. Điểm sao được tính với trọng số tương đương năm đánh giá ở mức 3,5 sao. Doanh số đóng góp thêm tối đa 0,35 điểm. Số đánh giá, số món bán, ngày tạo và ID phân thứ tự khi bằng điểm. Khách có thể chọn sắp xếp theo giá, tên hoặc ngày thêm.
 
 Chọn **Bán chạy** để xếp sản phẩm theo số món bán trong 30 ngày, từ cao xuống thấp, trong danh sách đang lọc hoặc tìm kiếm. Nếu số bán bằng nhau, sản phẩm mới hơn đứng trước. Hệ thống sắp xếp trước khi phân trang.
+
+## Dữ liệu mẫu trên Render
+
+Render mở sẵn **Xem dữ liệu mẫu** để trình bày số sao, nội dung đánh giá và lượt bán mô phỏng từ 183 đơn. Bỏ chọn mục này để xem đánh giá và lượt bán từ cơ sở dữ liệu. Dữ liệu mẫu được đọc từ mã ứng dụng và chỉ dùng trong danh sách sản phẩm, kết quả tìm kiếm và phần đánh giá của trang chi tiết. Đặt `CATALOGUE_DEMO=false` trên Render để tắt mục này.

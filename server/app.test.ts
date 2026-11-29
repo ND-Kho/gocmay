@@ -111,6 +111,27 @@ describe('Catalogue API against PostgreSQL engine',()=>{
     const {body:price}=await request(app).get('/api/products').query({q:'T46',sort:'price_asc'}).expect(200);
     expect(price.items.map((item:{id:string})=>item.id)).toEqual([substring.id,exact.id]);
   });
+  it('keeps demo reviews and sales separate while sorting the sample catalogue',async()=>{
+    const demoApp=createApp({db:database.adapter,verifyToken:async()=>null,authEnabled:true,mode:'live',
+      origins:[],catalogueDemoEnabled:true});
+    const route='/api/products?demo=true&sort=best_selling&limit=48';
+    const result=await request(demoApp).get(route).expect(200);
+    expect(result.body).toMatchObject({demo:true,demoAvailable:true,total:40});
+    const activity=result.body.items.map((p:any)=>p.recentActivity);
+    expect(activity.reduce((sum:number,p:any)=>sum+p.reviewCount,0)).toBe(142);
+    expect(activity.reduce((sum:number,p:any)=>sum+p.unitsSold,0)).toBe(446);
+    const sorted=await request(demoApp).get('/api/products?demo=true&q=K68&sort=best_selling&limit=1').expect(200);
+    expect(sorted.body.items).toMatchObject([{slug:'keyboard-k68-night',recentActivity:{reviewCount:9,unitsSold:30}}]);
+    await request(demoApp).get('/api/products?demo=true&q=K68&sort=relevance').expect(200);
+    const reviews='/api/products/keyboard-k68-night/reviews';
+    const sample=await request(demoApp).get(reviews+'?demo=true').expect(200);
+    expect(sample.body).toMatchObject({demo:true,count:9});
+    expect(sample.body.items.every((review:any)=>review.display_name.startsWith('Khách mẫu'))).toBe(true);
+    const actual=await request(demoApp).get(reviews+'?demo=false').expect(200);
+    expect(actual.body).toMatchObject({count:0,items:[]});
+    const disabled=await request(app).get(route).expect(200);
+    expect(disabled.body).toMatchObject({demo:false,demoAvailable:false});
+  });
   it('hides inactive products on both list and detail endpoints',async()=>{
     const p=sampleProducts[0];
     await privileged(()=>database.db.query("UPDATE app.products SET status='inactive' WHERE id=$1",[p.id]));

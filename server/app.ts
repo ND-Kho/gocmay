@@ -12,12 +12,14 @@ import {cartRouter} from './cart.js';
 import {customersRouter} from './customers.js';
 import {ordersRouter} from './orders.js';
 import {recommendationsRouter} from './recommendations.js';
+import {catalogueDemoStats,catalogueDemoReviews} from './catalogue-demo.js';
 
 type Options = {
   db: Sql; verifyToken: VerifyToken; authEnabled: boolean; mode: 'preview'|'live'; origins: string[];
   checkReadiness?: () => Promise<void>;
   devWebSocketOrigins?: string[];
   authOrigin?: string;
+  catalogueDemoEnabled?: boolean;
 };
 const returnErrors:Record<string,{status:number;message:string}>={
   ORDER_REPUTATION_BLOCKED:{status:403,message:'Điểm uy tín đã về 0. Bạn có thể xem đơn cũ và đặt đơn mới khi điểm được khôi phục.'},
@@ -38,6 +40,7 @@ const querySchema = z.object({
   q: z.string().trim().max(100).optional(), category:z.enum(categorySlugs).optional(),
   sort:z.enum(['relevance','newest','best_selling','price_asc','price_desc','name']).optional(),
   inStock:z.enum(['true','false']).optional(),
+  demo:z.enum(['true','false']).optional(),
   minPrice:z.coerce.number().int().min(0).max(1_000_000_000).optional(),
   maxPrice:z.coerce.number().int().min(0).max(1_000_000_000).optional(),
   page:z.coerce.number().int().min(1).max(10000).default(1), limit:z.coerce.number().int().min(1).max(48).default(12),
@@ -93,9 +96,12 @@ export function createApp(options: Options) {
     const sort=q.sort??(q.q?'relevance':'newest');
     const relevance=sort==='relevance'&&q.q;
     const bestSelling=sort==='best_selling';
+    const demo=!!options.catalogueDemoEnabled&&q.demo==='true';
+    const ratingsAlias=demo?'demo_activity':'stars';
+    const salesAlias=demo?'demo_activity':'sales';
     const orders={newest:'p.created_at DESC,p.id',price_asc:'p.price_vnd,p.id',price_desc:'p.price_vnd DESC,p.id',name:'p.name,p.id'};
     let orderBy=orders[sort==='relevance'||bestSelling?'newest':sort];
-    if(bestSelling) orderBy=`sales.units_sold DESC,${orders.newest}`;
+    if(bestSelling) orderBy=`${salesAlias}.units_sold DESC,${orders.newest}`;
     if(relevance){
       // Five baseline ratings temper single reviews. A bounded sales bonus rewards demand.
       const term='app.search_key('+arg(q.q)+')';
@@ -103,12 +109,20 @@ export function createApp(options: Options) {
         WHEN strpos(' '||replace(app.search_key(p.name||' '||p.sku),'-',' ')||' ',
                     ' '||replace(${term},'-',' ')||' ')>0 THEN 1
         ELSE 0 END DESC,
-        (coalesce(stars.rating_sum,0)+17.5)/(stars.review_count+5)
-          + 0.35*sales.units_sold::numeric/(sales.units_sold+10) DESC,
-        stars.review_count DESC,sales.units_sold DESC,${orders.newest}`;
+        (coalesce(${ratingsAlias}.rating_sum,0)+17.5)/(${ratingsAlias}.review_count+5)
+          + 0.35*${salesAlias}.units_sold::numeric/(${salesAlias}.units_sold+10) DESC,
+        ${ratingsAlias}.review_count DESC,${salesAlias}.units_sold DESC,${orders.newest}`;
     }
     const limit=arg(q.limit), offset=arg((q.page-1)*q.limit);
-    const activity=`
+    const activity=demo?`
+      LEFT JOIN LATERAL (
+        SELECT d.stars_average,coalesce(d.review_count,0) AS review_count,coalesce(d.rating_sum,0) AS rating_sum,
+          coalesce(d.units_sold,0) AS units_sold
+        FROM (SELECT p.id AS product_id) target
+        LEFT JOIN jsonb_to_recordset(${arg(catalogueDemoStats)}::jsonb) AS
+          d(product_id uuid,stars_average float8,review_count int,rating_sum int,units_sold int)
+          USING (product_id)
+      ) demo_activity ON true`:`
       LEFT JOIN LATERAL (
         SELECT round(avg(r.rating),1)::float8 AS stars_average,
           count(*)::int AS review_count,sum(r.rating) AS rating_sum
@@ -125,7 +139,7 @@ export function createApp(options: Options) {
           AND o.delivered_at BETWEEN statement_timestamp()-interval '720 hours' AND statement_timestamp()
       ) sales ON true`;
     const paging=`ORDER BY ${orderBy} LIMIT ${limit} OFFSET ${offset}`;
-    const stats='stars.stars_average,stars.review_count,sales.units_sold';
+    const stats=`${ratingsAlias}.stars_average,${ratingsAlias}.review_count,${salesAlias}.units_sold`;
     const rows=await options.db.query(relevance||bestSelling
       ?`SELECT ${projection},${stats} FROM app.products p JOIN app.categories c ON c.id=p.category_id
         ${activity} WHERE ${clause} ${paging}`
@@ -138,11 +152,18 @@ export function createApp(options: Options) {
       recentActivity:{
         averageStars:row.stars_average,reviewCount:Number(row.review_count),unitsSold:Number(row.units_sold),
       },
-    })),total:Number(total.rows[0].count),page:q.page,limit:q.limit});
+    })),total:Number(total.rows[0].count),page:q.page,limit:q.limit,demo,demoAvailable:!!options.catalogueDemoEnabled});
   });
   app.get('/api/products/:slug/reviews',async(req,res)=>{
     const page=z.coerce.number().int().min(1).max(10000).default(1).safeParse(req.query.page);
     if(!page.success)throw new HttpError(400,'INVALID_PAGE','Trang không hợp lệ.');
+    if(options.catalogueDemoEnabled&&req.query.demo==='true'){
+      const result=await options.db.query<{id:string}>(`SELECT p.id FROM app.products p
+        JOIN app.categories c ON c.id=p.category_id WHERE p.slug=$1 AND p.status='active' AND c.is_active`,[req.params.slug]);
+      if(!result.rows.length)throw new HttpError(404,'NOT_FOUND','Không tìm thấy sản phẩm.');
+      res.set('Cache-Control','no-store').json(catalogueDemoReviews(result.rows[0].id,page.data));
+      return;
+    }
     const result=await options.db.query(`SELECT count(r.id)::int AS count, round(avg(r.rating),1)::float AS average,p.id
       FROM app.products p JOIN app.categories c ON c.id=p.category_id LEFT JOIN app.reviews r ON r.product_id=p.id
       WHERE p.slug=$1 AND p.status='active' AND c.is_active GROUP BY p.id`,[req.params.slug]);

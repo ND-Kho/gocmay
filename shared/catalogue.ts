@@ -50,7 +50,7 @@ export const sampleProducts: Product[] = categories.flatMap((category, c) => mod
   createdAt: new Date(Date.UTC(2026, 9, 30 - i, 0, 0, 0)).toISOString(),
 })));
 
-export type ProductQuery = { q?: string; category?: string; sort?: string; inStock?: boolean; minPrice?: number; maxPrice?: number; page?: number; limit?: number };
+export type ProductQuery = { q?: string; category?: string; sort?: string; inStock?: boolean; minPrice?: number; maxPrice?: number; page?: number; limit?: number; demo?: boolean };
 export function selectSampleProducts(query: ProductQuery) {
   const normalize = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replaceAll('đ', 'd').toLowerCase();
   const q = normalize(query.q ?? '').trim();

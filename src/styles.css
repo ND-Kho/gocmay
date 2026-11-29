@@ -48,3 +48,14 @@
 .product-star {
   color: #97630f;
 }
+
+.catalogue-demo-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  margin-bottom: 14px;
+  color: var(--green);
+  font-size: 12px;
+  cursor: pointer;
+}

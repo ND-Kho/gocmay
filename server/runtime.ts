@@ -125,7 +125,8 @@ export async function createRuntime(devWebSocketOrigins?:string[]){
     ]);
   };
   const stopCompletion=completionMode==='worker'?startOrderCompletion(database.adapter):undefined;
-  const app=createApp({db:database.adapter,verifyToken,authEnabled:true,mode,origins,checkReadiness,devWebSocketOrigins,authOrigin:authUrl.origin});
+  const catalogueDemoEnabled=(process.env.CATALOGUE_DEMO??String(onRender))==='true';
+  const app=createApp({db:database.adapter,verifyToken,authEnabled:true,mode,origins,checkReadiness,devWebSocketOrigins,authOrigin:authUrl.origin,catalogueDemoEnabled});
   if(onRender)app.set('trust proxy',1);
   return {app,close:async()=>{await stopCompletion?.();await database.close();}};
 }

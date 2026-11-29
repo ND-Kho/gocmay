@@ -14,6 +14,8 @@ services:
         value: live
       - key: VITE_DATA_MODE
         value: live
+      - key: CATALOGUE_DEMO
+        value: "true"
       - key: ORDER_COMPLETION_MODE
         value: cron
       - key: DATABASE_SSL

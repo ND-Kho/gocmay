@@ -32,7 +32,7 @@ export async function getCategories(signal?:AbortSignal):Promise<Category[]>{
   if(preview&&!import.meta.env.DEV)return categories.map(c=>({...c,count:sampleProducts.filter(p=>p.categoryId===c.id).length}));
   return (await request<{items:Category[]}>('/categories',undefined,signal)).items;
 }
-export async function getProducts(query:ProductQuery,signal?:AbortSignal):Promise<{items:Product[];total:number;page:number;limit:number}>{
+export async function getProducts(query:ProductQuery,signal?:AbortSignal):Promise<{items:Product[];total:number;page:number;limit:number;demo?:boolean;demoAvailable?:boolean}>{
   if(preview&&!import.meta.env.DEV)return selectSampleProducts(query);
   const params=new URLSearchParams();
   Object.entries(query).forEach(([key,value])=>{if(value!==undefined&&value!=='')params.set(key,String(value));});
