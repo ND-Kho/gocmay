@@ -1,54 +1,16 @@
-# Góc Máy — quản lý sản phẩm và phân quyền trên localhost
+# Quản lý sản phẩm và phân quyền
 
-## Kiểm tra source đã gửi
-
-Bản ZIP gốc có đủ các file cần thiết cho build và 27 bài kiểm thử cũ. Không có `.env`, `.env.example`, `.gitignore`, `node_modules`, `.git` trong ZIP.
-
-- Không gửi `.env` và `node_modules` là đúng. Trên máy đang chạy, giữ nguyên `.env` đã cấu hình. Nếu chỉ xóa khỏi bản sao dùng để nén thì không cần làm gì thêm.
-- `.env.example` là mẫu cho máy mới, không chứa cấu hình cá nhân. Bản cập nhật bổ sung lại mẫu này cùng `.gitignore`.
-- Nếu đã xóa `.env` trên máy thật, khôi phục từ Recycle Bin/bản sao của chính mình. File mẫu không khôi phục được mật khẩu, URL kết nối hay chứng chỉ đã điền.
-- Nếu đã xóa `node_modules` trên máy thật, chạy `npm ci` để cài lại từ lockfile.
-- Không cần `.git` để chạy ứng dụng; nhưng xóa `.git` ở thư mục gốc sẽ làm mất lịch sử Git cục bộ. Chỉ loại thư mục đó khỏi bản ZIP.
-
-## 1. Áp dụng bản cập nhật
-
-Bản ZIP cập nhật chỉ chứa các file mới hoặc đã thay đổi, không phải bộ source chạy độc lập.
-
-1. Dừng dev server bằng Ctrl+C.
-2. Sao lưu thư mục source hiện tại trên máy cậu (bản sao riêng, không gửi kèm `.env`).
-3. Giải nén ZIP cập nhật ra một thư mục khác.
-4. Copy toàn bộ nội dung bên trong `Goc-May-Cap-Nhat-Quan-Tri` vào `D:\ThucTap\ThayThe\B1\Goc-May-Moc-1`. Chọn thay thế các file trùng tên; gộp thư mục, không xóa source cũ.
-5. Giữ nguyên `.env` đang dùng. Không copy `.env.example` đè lên `.env`.
-6. Tại terminal trong thư mục source, chạy:
-
-```powershell
-npm run db:migrate
-npm run dev
-```
-
-Không có dependency mới, nên không cần cài lại nếu `node_modules` vẫn còn. Không cần chạy seed lại.
-
-Kết quả migration mong đợi trên project hiện có:
-
-```text
-Migration 002_product_admin applied.
-```
-
-Script mới nhận biết `001_initial` đã áp dụng và chỉ chạy migration mới. Chạy lại báo `All migrations already applied.`. Nếu migration báo lỗi, dừng ở đó và gửi dòng thông báo/mã lỗi; không xóa bảng hay chạy lại SQL 001 bằng tay.
-
-Migration 002 thêm cột phiên bản sản phẩm, trigger và quyền ghi cần thiết cho backend. Không đặt lại giá/tồn, không xóa tài khoản, không sửa file migration 001.
-
-## 2. Chọn tài khoản admin
+## Tạo tài khoản quản trị
 
 Tài khoản đăng ký qua ứng dụng vẫn luôn là customer. Không có API nâng quyền và không lấy quyền từ metadata do người dùng gửi lên.
 
 1. Vào Supabase → Authentication → Users, chọn đúng email của tài khoản muốn làm quản trị và copy User UID.
-2. Trong SQL Editor của chính project, thay `UUID_TAI_KHOAN_CUA_CAU` trong câu lệnh dưới bằng UID đó rồi chạy:
+2. Trong SQL Editor của chính project, thay `UUID_TAI_KHOAN_KIEM_THU` trong câu lệnh dưới bằng UID đó rồi chạy:
 
 ```sql
 UPDATE app.profiles
 SET role = 'admin'
-WHERE id = 'UUID_TAI_KHOAN_CUA_CAU'::uuid
+WHERE id = 'UUID_TAI_KHOAN_KIEM_THU'::uuid
   AND status = 'active'
 RETURNING id, display_name, role, status;
 ```
@@ -62,13 +24,13 @@ Nếu cần trả lại quyền customer, dùng cùng UID:
 
 ```sql
 UPDATE app.profiles SET role = 'customer'
-WHERE id = 'UUID_TAI_KHOAN_CUA_CAU'::uuid
+WHERE id = 'UUID_TAI_KHOAN_KIEM_THU'::uuid
 RETURNING id, display_name, role;
 ```
 
 Các thao tác SQL này dùng quyền quản trị trong Dashboard, không thay `DATABASE_URL` của ứng dụng sang tài khoản postgres.
 
-## 3. Cách dùng
+## Quản lý sản phẩm
 
 - Thêm sản phẩm: tên, SKU, đường dẫn không dấu (slug), một trong năm danh mục hiện có, giá VNĐ nguyên, trạng thái, tồn ban đầu, màu hình minh họa và thông số.
 - SKU dùng chữ/số, dấu chấm, gạch dưới hoặc gạch ngang; backend đổi thành chữ hoa. SKU và slug phải duy nhất.
@@ -76,11 +38,11 @@ Các thao tác SQL này dùng quyền quản trị trong Dashboard, không thay 
 - Mỗi dòng thông số có dạng `Kết nối: Bluetooth / USB-C`. Tối đa 30 thông số, tên 80 ký tự và giá trị 500 ký tự.
 - Sửa sản phẩm không sửa tồn kho. Muốn thay đổi tồn, bấm Tồn kho, nhập số lượng tồn mới (không phải số lượng cộng thêm) và lý do.
 - Ví dụ tồn hiện tại 10, nhập tồn mới 13: lịch sử ghi +3. Nhập tồn mới 8: ghi -2.
-- Không xóa cứng sản phẩm. Ẩn sản phẩm giữ nguyên lịch sử, phù hợp khi thêm đơn hàng sau này.
+- Không xóa cứng sản phẩm. Ẩn sản phẩm giữ lại dữ liệu của các đơn đã mua.
 - Lịch sử hiển thị 50 lần gần nhất; dữ liệu cũ vẫn được lưu trong database.
 - Khi hai màn hình cùng sửa một sản phẩm, chỉ bản còn đúng phiên bản mới được lưu. Màn hình còn lại nhận thông báo xung đột; bấm tải dữ liệu mới nhất và nhập lại thay đổi. Không tự ghi đè.
 
-## 4. Kiểm tra trên máy của cậu
+## Kiểm thử trên localhost
 
 | Bước | Kết quả mong đợi |
 | --- | --- |
@@ -98,11 +60,11 @@ Các thao tác SQL này dùng quyền quản trị trong Dashboard, không thay 
 
 Đăng nhập admin, mở Quản lý sản phẩm. Trong Network, chọn yêu cầu `products` có đường dẫn `/api/admin/products`, xem Response trả 200.
 
-Giữ tab đó, vào Supabase SQL Editor tạm chuyển đúng tài khoản này về customer bằng câu SQL ở phần 2. Quay lại bảng quản trị còn mở và bấm Tìm. API phải trả 403 dù giao diện cũ còn hiện nút admin. Sau đó nâng lại đúng tài khoản lên admin và F5.
+Giữ tab đó, vào Supabase SQL Editor tạm chuyển đúng tài khoản này về customer theo phần tạo tài khoản quản trị. Quay lại bảng quản trị còn mở và bấm Tìm. API phải trả 403 dù giao diện cũ còn hiện nút admin. Sau đó nâng lại đúng tài khoản lên admin và F5.
 
 Cách này kiểm chứng backend đọc lại quyền từ DB trên từng yêu cầu, không chỉ dựa vào việc ẩn nút trên giao diện. Không cần gửi hoặc dán access token vào chat.
 
-## 5. API và thiết kế backend
+## API và thiết kế backend
 
 Các đường dẫn dưới đều yêu cầu token Supabase hợp lệ, hồ sơ active và role admin được đọc từ DB. Không nhận actor/role/user_id trong body để cấp quyền.
 
@@ -121,12 +83,3 @@ Giá tối đa 1 tỷ VNĐ, tồn tối đa 2.147.483.647 và không âm; đầu
 Tạo sản phẩm + ghi tồn ban đầu là một câu SQL với CTE. Điều chỉnh tồn khóa dòng, kiểm tra version và ghi lịch sử trong một câu SQL; lỗi ở phần ghi lịch sử hoàn tác cả thay đổi tồn. Lặp lại yêu cầu đã thành công với version cũ trả 409, không ghi thêm lịch sử. Tham khảo [PostgreSQL — Data-modifying CTE](https://www.postgresql.org/docs/current/queries-with.html#QUERIES-WITH-MODIFYING).
 
 Ranh giới quyền: `gocmay_api` là tài khoản backend tin cậy, Express chịu trách nhiệm xác thực và quyền của người dùng cuối. Role này có quyền đọc/ghi sản phẩm và thêm lịch sử cần thiết, không được sửa quyền hồ sơ, xóa sản phẩm, sửa/xóa lịch sử. Role trình duyệt `anon`/`authenticated` vẫn không được truy cập schema `app`. Không công khai schema `app` qua Data API.
-
-## 6. Đã kiểm tra và giới hạn
-
-- ZIP gốc: build/typecheck và 27 kiểm thử đều đạt.
-- Bản cập nhật: build/typecheck và 68 kiểm thử đều đạt, gồm quyền, validate, conflict, rollback lịch sử, migration mới và nâng cấp từ 001.
-- Kiểm thử dùng PGlite với quyền SQL thật; danh tính Supabase được mô phỏng chỉ trong test. Hai yêu cầu cùng version được kiểm tra ở API, chưa phải stress test nhiều kết nối PostgreSQL cloud.
-- Chưa chạy migration trên Supabase của cậu, chưa thao tác màn hình quản trị bằng tài khoản thật. Cậu kiểm tra theo phần 4 sau khi áp dụng.
-- Giữ nguyên hình minh họa hiện tại; chưa làm upload ảnh, quản lý danh mục, giỏ hàng, đặt hàng hoặc gợi ý sản phẩm trong bản cập nhật này.
-- Không có thay đổi triển khai lên host; source và ứng dụng tiếp tục chạy localhost.

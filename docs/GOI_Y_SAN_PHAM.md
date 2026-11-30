@@ -17,7 +17,7 @@ Khách vãng lai có thể xem sản phẩm. Những lượt xem hợp lệ củ
 
 ## Thử trên localhost
 
-Dùng cấu hình live trỏ tới Supabase thử nghiệm đã được duyệt cập nhật. Chạy `npm ci`, áp dụng `npm run db:migrate` trên database thử nghiệm rồi chạy `npm run dev`. Có thể giữ nguyên `.env` nếu đã trỏ tới đúng database thử nghiệm. Dùng `GET /api/ready` để xác nhận ứng dụng truy cập được migration 009.
+Dùng [cấu hình live với Supabase](CHAY_VOI_SUPABASE.md). Kiểm tra `/api/ready` trả HTTP 200 trước khi thử.
 
 1. Dùng một tài khoản khách mới. Xem kệ **Gợi ý cho bạn** trên trang chủ và kiểm tra gợi ý toàn cửa hàng.
 2. Mở vài sản phẩm cùng danh mục. Kiểm tra danh sách vẫn giữ thứ tự khi tải lại tab.
