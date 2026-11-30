@@ -1,6 +1,6 @@
 # Góc Máy
 
-Website bán phụ kiện máy tính cho đề tài thực tập thay thế của Nguyễn Đăng Khoa. Ứng dụng sử dụng React, TypeScript, Express và Supabase.
+Website bán phụ kiện máy tính. Ứng dụng sử dụng React, TypeScript, Express và Supabase.
 
 ## Chạy thử nhanh
 
